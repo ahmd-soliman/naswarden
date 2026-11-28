@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RingGauge from './RingGauge.vue'
 import { computed } from 'vue'
 import type { Pool, ReplicationTask } from '../composables/usePoolSocket'
 import { poolCapacity } from '../composables/poolCapacity'
@@ -61,9 +62,7 @@ function formatRelativeTime(ts: number): string {
     </div>
 
     <div class="pool-card__usage">
-      <div class="bar">
-        <div class="bar__fill" :class="`badge--${statusColor}`" :style="{ width: usedPercent + '%' }" />
-      </div>
+      <RingGauge :percent="usedPercent" :tone="statusColor" :size="84" :stroke="9" label="Pool usage" />
       <span class="pool-card__usage-text">
         {{ formatBytes(capacity.used) }} / {{ formatBytes(capacity.total) }} ({{ usedPercent }}%)
       </span>
@@ -122,8 +121,10 @@ function formatRelativeTime(ts: number): string {
 
 .pool-card__usage {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1rem;
 }
 
 .bar {

@@ -484,3 +484,6 @@ button.chip.chip.chip--crit {
   font-size: 0.72rem;
   font-weight: 400;
 }
+
+/* Ring gauges */
+.gauge { align-self: flex-start; }

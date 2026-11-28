@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
-import { iconCandidates, memberTone, stackBadgeLabel } from '../composables/useStacks'
+import { iconCandidates, stackBadgeLabel } from '../composables/useStacks'
 import type { Stack } from '../composables/useStacks'
 
 const props = defineProps<{ stack: Stack; active?: boolean }>()
@@ -41,9 +41,6 @@ function formatBytes(bytes: number): string {
       <span class="badge" :class="`badge--${stack.health}`">{{ stackBadgeLabel(stack) }}</span>
     </div>
 
-    <div class="stack-card__strip" aria-hidden="true">
-      <i v-for="m in stack.members" :key="m.name" :class="`seg--${memberTone(m)}`" />
-    </div>
     <div class="stack-card__members" :title="memberNames">{{ memberNames }}</div>
 
     <template v-if="stack.running > 0">
@@ -118,27 +115,8 @@ function formatBytes(bytes: number): string {
   white-space: nowrap;
 }
 
-.stack-card__strip {
-  display: flex;
-  gap: 3px;
-}
 
-.stack-card__strip i {
-  flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--border);
-}
 
-.seg--ok {
-  background: var(--ok) !important;
-}
-.seg--crit {
-  background: var(--crit) !important;
-}
-.seg--gray {
-  background: var(--gray) !important;
-}
 
 .stack-card__members {
   font-size: 0.8rem;

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import RingGauge from './RingGauge.vue'
 import { computed } from 'vue'
 import type { ServerInfo } from '../composables/usePoolSocket'
-import { formatBitrate } from '../composables/format'
+import { formatBitrate, tempColor as tempRingColor, tempPercent, usageTone } from '../composables/format'
 import { appsUpdateText, updateBadge } from '../composables/updateInfo'
 
 const props = defineProps<{ server: ServerInfo; active?: boolean }>()
@@ -15,14 +16,6 @@ const memPercent = computed(() => {
 const memColor = computed(() => {
   if (memPercent.value >= 90) return 'red'
   if (memPercent.value >= 70) return 'yellow'
-  return 'green'
-})
-
-// Thresholds are typical for a desktop-class AMD/Intel CPU under a NAS
-// workload (idle sits well under 60C) -- not a datasheet Tjmax figure.
-const tempColor = computed(() => {
-  if (props.server.cpu_temp_c >= 85) return 'red'
-  if (props.server.cpu_temp_c >= 70) return 'yellow'
   return 'green'
 })
 
@@ -85,14 +78,14 @@ function formatUptime(seconds: number): string {
           <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
           CPU
         </span>
-        <span class="server-card__value">{{ server.cpu_percent.toFixed(0) }}%</span>
+        <RingGauge :percent="server.cpu_percent" :tone="usageTone(server.cpu_percent)" :size="78" :stroke="7" label="CPU" />
       </div>
       <div class="server-card__stat">
         <span class="server-card__label">
           <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/></svg>
           Temp
         </span>
-        <span class="server-card__value" :class="`temp--${tempColor}`">{{ server.cpu_temp_c.toFixed(0) }}&deg;C</span>
+        <RingGauge :percent="tempPercent(server.cpu_temp_c)" :color="tempRingColor(server.cpu_temp_c)" :size="78" :stroke="7" label="CPU temperature">{{ server.cpu_temp_c.toFixed(0) }}&deg;</RingGauge>
       </div>
       <div v-if="server.net_rx_kbps !== undefined && server.net_tx_kbps !== undefined" class="server-card__stat">
         <span class="server-card__label">
@@ -118,6 +111,7 @@ function formatUptime(seconds: number): string {
     </div>
 
     <div class="server-card__mem">
+      <RingGauge :percent="memPercent" :tone="memColor" :size="84" :stroke="9" label="Memory" />
       <div class="server-card__mem-header">
         <span class="server-card__label">
           <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="1"/><path d="M6 7v10M10 7v4M14 7v4M18 7v10"/></svg>
@@ -126,9 +120,6 @@ function formatUptime(seconds: number): string {
         <span class="server-card__value">
           {{ formatBytes(server.mem_used) }} / {{ formatBytes(server.mem_total) }} ({{ memPercent }}%)
         </span>
-      </div>
-      <div class="bar">
-        <div class="bar__fill" :class="`badge--${memColor}`" :style="{ width: Math.min(memPercent, 100) + '%' }" />
       </div>
     </div>
   </div>
@@ -221,14 +212,17 @@ function formatUptime(seconds: number): string {
 
 .server-card__mem {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1rem;
 }
 
 .server-card__mem-header {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
 }
 
 .bar {
