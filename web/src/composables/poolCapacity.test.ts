@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { poolCapacity } from './poolCapacity'
+import { poolCapacity, poolRingTone } from './poolCapacity'
 
 describe('poolCapacity', () => {
   it('uses the usable figures when the backend sent them', () => {
@@ -17,5 +17,22 @@ describe('poolCapacity', () => {
   it('a full usable pool is 100 and an empty one 0', () => {
     expect(poolCapacity({ size: 10, allocated: 1, usable_size: 100, usable_used: 100 }).percent).toBe(100)
     expect(poolCapacity({ size: 10, allocated: 1, usable_size: 100, usable_used: 0 }).percent).toBe(0)
+  })
+})
+
+describe('poolRingTone', () => {
+  it('follows health when the pool is not full', () => {
+    expect(poolRingTone('green', 49)).toBe('green')
+    expect(poolRingTone('yellow', 10)).toBe('yellow')
+    expect(poolRingTone('red', 10)).toBe('red')
+  })
+  it('turns yellow from 80% and red from 90% even when healthy', () => {
+    expect(poolRingTone('green', 79)).toBe('green')
+    expect(poolRingTone('green', 80)).toBe('yellow')
+    expect(poolRingTone('green', 90)).toBe('red')
+  })
+  it('never makes a worse health state better', () => {
+    expect(poolRingTone('red', 85)).toBe('red')
+    expect(poolRingTone('yellow', 95)).toBe('red')
   })
 })

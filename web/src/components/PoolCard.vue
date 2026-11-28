@@ -2,7 +2,7 @@
 import RingGauge from './RingGauge.vue'
 import { computed } from 'vue'
 import type { Pool, ReplicationTask } from '../composables/usePoolSocket'
-import { poolCapacity } from '../composables/poolCapacity'
+import { poolCapacity, poolRingTone } from '../composables/poolCapacity'
 
 const props = defineProps<{
   pool: Pool
@@ -24,6 +24,7 @@ const statusColor = computed(() => {
 
 const capacity = computed(() => poolCapacity(props.pool))
 const usedPercent = computed(() => capacity.value.percent)
+const ringTone = computed(() => poolRingTone(statusColor.value, usedPercent.value))
 
 function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
@@ -62,7 +63,7 @@ function formatRelativeTime(ts: number): string {
     </div>
 
     <div class="pool-card__usage">
-      <RingGauge :percent="usedPercent" :tone="statusColor" :size="84" :stroke="9" label="Pool usage" />
+      <RingGauge :percent="usedPercent" :tone="ringTone" :size="84" :stroke="9" label="Pool usage" />
       <span class="pool-card__usage-text">
         {{ formatBytes(capacity.used) }} / {{ formatBytes(capacity.total) }} ({{ usedPercent }}%)
       </span>
