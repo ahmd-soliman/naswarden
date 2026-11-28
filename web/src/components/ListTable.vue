@@ -210,7 +210,7 @@ thead th {
 }
 .lt__sort:focus-visible,
 .lt__open:focus-visible {
-  outline: 2px solid var(--ok-t);
+  outline: 2px solid var(--text);
   outline-offset: -2px;
 }
 .lt__arrow {

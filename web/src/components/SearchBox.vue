@@ -93,7 +93,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
 }
 
 .search__input:focus-visible {
-  outline: 2px solid var(--ok-t);
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
 

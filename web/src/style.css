@@ -185,7 +185,7 @@ h1 {
   }
 }
 .card--clickable:focus-visible {
-  outline: 2px solid var(--ok-t);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 /* After a mouse press the ring stays hidden even where script moved focus
@@ -198,7 +198,7 @@ h1 {
    rows, the rail, the drawer buttons...) gets the same ring instead of the
    browser's blue one. Elements with their own :focus-visible rule win. */
 :focus-visible {
-  outline: 2px solid var(--ok-t);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
