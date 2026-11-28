@@ -69,7 +69,6 @@
   --tone-amber-t: #fbbf24;
   --tone-silver-t: #cbd5e1;
   --icon-tile: #eef0f3; /* logos are drawn for light backgrounds, so icons sit on a light tile in both themes */
-  --temp-bar: #5b6472;
   --warn-bright: #fab219; /* fill behind dark text on the rail badge, in both themes */
   --lit-mix: white; /* what a card's type colour is mixed with when it lights up */
 
@@ -126,7 +125,6 @@
   --tone-cyan-t: #0b5f72;
   --tone-amber-t: #8a5200;
   --tone-silver-t: #374151;
-  --temp-bar: #8b95a5;
   color-scheme: light;
 }
 
@@ -187,6 +185,19 @@ h1 {
   }
 }
 .card--clickable:focus-visible {
+  outline: 2px solid var(--ok-t);
+  outline-offset: 2px;
+}
+/* After a mouse press the ring stays hidden even where script moved focus
+   (see composables/useInputModality.ts); a key press shows it again. */
+:root[data-input='mouse'] :focus-visible {
+  outline: none !important;
+}
+
+/* Anything focusable without its own focus style (the Data protection task
+   rows, the rail, the drawer buttons...) gets the same ring instead of the
+   browser's blue one. Elements with their own :focus-visible rule win. */
+:focus-visible {
   outline: 2px solid var(--ok-t);
   outline-offset: 2px;
 }
@@ -338,15 +349,6 @@ h1 {
 .badge--gray {
   background: color-mix(in srgb, var(--gray-t) 15%, transparent);
   color: var(--gray-t);
-}
-.bar__fill.badge--green {
-  background: var(--ok);
-}
-.bar__fill.badge--yellow {
-  background: var(--warn);
-}
-.bar__fill.badge--red {
-  background: var(--crit);
 }
 /* icon + label so status never rides on color alone (.badge excludes bar fills) */
 .badge.badge--green::before {

@@ -29,52 +29,6 @@ const hasRange = computed(() => props.disk.temp_7d_min !== undefined && props.di
   align-items: center;
   gap: 0.5rem;
 }
-.temp__now {
-  min-width: 2.6em;
-  text-align: right;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.temp__now--ok {
-  color: var(--ok-t);
-}
-.temp__now--warn {
-  color: var(--warn-t);
-}
-.temp__now--crit {
-  color: var(--crit-t);
-}
-.temp__bar {
-  position: relative;
-  width: 56px;
-  height: 6px;
-  background: var(--border);
-  border-radius: 999px;
-}
-.temp__bar i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: var(--temp-bar);
-  border-radius: 999px;
-}
-.temp__bar u {
-  position: absolute;
-  top: -2px;
-  width: 3px;
-  height: 10px;
-  border-radius: 2px;
-  text-decoration: none;
-}
-.temp__mark--ok {
-  background: var(--ok-t);
-}
-.temp__mark--warn {
-  background: var(--warn-t);
-}
-.temp__mark--crit {
-  background: var(--crit-t);
-}
 .temp__range,
 .temp__none {
   color: var(--text-dim);

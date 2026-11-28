@@ -25,7 +25,7 @@ function formatBytes(bytes: number): string {
 <template>
   <div
     class="stack-card card--clickable"
-    :class="{ 'card--open': active, 'stack-card--stopped': stack.health === 'gray' }"
+    :class="{ 'card--open': active, 'card--yellow': stack.health === 'yellow', 'card--red': stack.health === 'red', 'stack-card--stopped': stack.health === 'gray' }"
     tabindex="0"
     role="button"
     :aria-expanded="!!active"

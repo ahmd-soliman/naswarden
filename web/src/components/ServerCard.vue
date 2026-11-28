@@ -225,22 +225,6 @@ function formatUptime(seconds: number): string {
   gap: 0.2rem;
 }
 
-.bar {
-  height: 8px;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
 
-.bar__fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .bar__fill {
-    transition: none;
-  }
-}
 </style>

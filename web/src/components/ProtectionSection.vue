@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
+import RingGauge from './RingGauge.vue'
 import type { ProtectionTask } from '../composables/usePoolSocket'
 import {
   groupByKind,
@@ -64,9 +65,15 @@ function foldedNote(tasks: ProtectionTask[]) {
               <span v-if="t.state === 'FAILED' && t.error" class="row__error" :title="t.error">{{ t.error }}</span>
               <span v-else-if="t.state === 'RUNNING' && t.progress_description" class="row__meta">{{ t.progress_description }}</span>
             </span>
-            <span v-if="t.state === 'RUNNING' && t.progress_percent !== undefined" class="row__bar" aria-hidden="true">
-              <span :style="{ width: `${Math.min(100, Math.max(0, t.progress_percent))}%` }" />
-            </span>
+            <RingGauge
+              v-if="t.state === 'RUNNING' && t.progress_percent !== undefined"
+              class="row__ring"
+              :percent="t.progress_percent"
+              color="var(--info-t)"
+              :size="34"
+              :stroke="4"
+              label="Progress"
+            ><span class="row__ring-text">{{ Math.round(t.progress_percent) }}</span></RingGauge>
             <span class="badge" :class="`badge--${taskBadge(t).tone}`">{{ taskBadge(t).label }}</span>
           </button>
         </li>
@@ -189,18 +196,11 @@ function foldedNote(tasks: ProtectionTask[]) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.row__bar {
-  width: 4rem;
-  height: 0.35rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-dim) 25%, transparent);
-  overflow: hidden;
+.row__ring {
   flex: none;
 }
-.row__bar > span {
-  display: block;
-  height: 100%;
-  background: var(--pool);
+.row__ring-text {
+  font-size: 0.65rem;
 }
 .badge {
   flex: none;
@@ -213,7 +213,7 @@ function foldedNote(tasks: ProtectionTask[]) {
   white-space: nowrap;
 }
 .badge--blue {
-  background: color-mix(in srgb, var(--pool) 18%, transparent);
-  color: var(--text);
+  background: rgb(var(--blue-rgb) / 0.15);
+  color: var(--info-t);
 }
 </style>

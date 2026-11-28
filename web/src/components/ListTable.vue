@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
 import { computed, ref } from 'vue'
 import { clippedTitle } from '../composables/tooltip'
+import { nextIndex } from '../composables/tableNav'
 
 export interface Column<R> {
   key: string
@@ -62,15 +63,78 @@ function showFullText(e: MouseEvent) {
   else el.removeAttribute('title')
 }
 
+// Keyboard: one row is the Tab stop (the focused one, else the open one, else
+// the first) and the arrow keys move between rows; Left/Right move between the
+// sortable headers and Down goes from a header into the rows.
+const root = ref<HTMLElement | null>(null)
+const focusedKey = ref<string | null>(null)
+const tabStopKey = computed(() => {
+  const keys = sorted.value.map(props.rowKey)
+  if (focusedKey.value !== null && keys.includes(focusedKey.value)) return focusedKey.value
+  const open = sorted.value.find((r) => props.isActive?.(r))
+  return open ? props.rowKey(open) : (keys[0] ?? null)
+})
+
+const items = (selector: string) => Array.from(root.value?.querySelectorAll<HTMLElement>(selector) ?? [])
+
+function onRowKeydown(e: KeyboardEvent) {
+  const rows = items('.lt__open')
+  const i = rows.indexOf(e.target as HTMLElement)
+  if (i < 0) return
+  if (e.key === 'ArrowUp' && i === 0) {
+    e.preventDefault()
+    items('.lt__sort')[0]?.focus()
+    return
+  }
+  const n = nextIndex(e.key, i, rows.length, 'vertical')
+  if (n === null) return
+  e.preventDefault()
+  rows[n]?.focus()
+  // With the detail panel open on a row of this table, the panel follows the
+  // arrows. Landing on the row already shown must not re-select it (that closes it).
+  const row = sorted.value[n]
+  if (n !== i && row !== undefined && sorted.value.some((r) => props.isActive?.(r)) && !props.isActive?.(row)) {
+    emit('select', row)
+  }
+}
+
+function onHeadKeydown(e: KeyboardEvent) {
+  const heads = items('.lt__sort')
+  const i = heads.indexOf(e.target as HTMLElement)
+  if (i < 0) return
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    const rows = items('.lt__open')
+    ;(rows.find((r) => r.tabIndex === 0) ?? rows[0])?.focus()
+    return
+  }
+  const n = nextIndex(e.key, i, heads.length, 'horizontal')
+  if (n === null) return
+  e.preventDefault()
+  heads[n]?.focus()
+}
+
+// A click on the row (not on its button) takes focus too, so the arrow keys
+// work right after clicking and the panel then follows them.
+function onButtonClick(e: MouseEvent, row: T) {
+  ;(e.currentTarget as HTMLElement).focus({ preventScroll: true })
+  emit('select', row)
+}
+
+function onRowClick(e: MouseEvent, row: T) {
+  ;(e.currentTarget as HTMLElement).querySelector<HTMLElement>('.lt__open')?.focus({ preventScroll: true })
+  emit('select', row)
+}
+
 const ariaSort = (key: string) =>
   activeSort.value?.key === key ? (activeSort.value.dir === 'asc' ? 'ascending' : 'descending') : 'none'
 </script>
 
 <template>
-  <div class="lt">
+  <div ref="root" class="lt">
     <table>
       <caption class="sr-only">{{ caption }}</caption>
-      <thead>
+      <thead @keydown="onHeadKeydown">
         <tr>
           <th v-for="col in columns" :key="col.key" scope="col" :aria-sort="ariaSort(col.key)" :class="{ 'lt__num': col.align === 'right' }">
             <button type="button" class="lt__sort" @click="toggleSort(col.key)">
@@ -80,16 +144,24 @@ const ariaSort = (key: string) =>
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody @keydown="onRowKeydown">
         <tr
           v-for="row in sorted"
           :key="rowKey(row)"
           class="lt__row"
           :class="{ 'lt__row--open': isActive?.(row) }"
-          @click="emit('select', row)"
+          @click="onRowClick($event, row)"
         >
           <td v-for="(col, i) in columns" :key="col.key" :class="{ 'lt__num': col.align === 'right' }" @mouseenter="showFullText">
-            <button v-if="i === 0" type="button" class="lt__open" :aria-expanded="!!isActive?.(row)" @click.stop="emit('select', row)">
+            <button
+              v-if="i === 0"
+              type="button"
+              class="lt__open"
+              :tabindex="rowKey(row) === tabStopKey ? 0 : -1"
+              :aria-expanded="!!isActive?.(row)"
+              @focus="focusedKey = rowKey(row)"
+              @click.stop="onButtonClick($event, row)"
+            >
               <slot :name="`cell-${col.key}`" :row="row">{{ col.value(row) }}</slot>
             </button>
             <slot v-else :name="`cell-${col.key}`" :row="row">{{ col.value(row) }}</slot>
@@ -165,7 +237,7 @@ tbody tr:last-child td {
 .lt__row--open {
   /* kept subtle: status badges on it must stay >= 4.5:1 */
   background: rgb(var(--tint-rgb) / 0.04);
-  box-shadow: inset 3px 0 0 var(--accent, var(--text-dim));
+  box-shadow: inset 3px 0 0 var(--text-dim); /* neutral, not the section's type colour */
 }
 .lt__num {
   text-align: right;

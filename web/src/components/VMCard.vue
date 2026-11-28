@@ -80,7 +80,7 @@ function formatBytes(bytes: number): string {
 <template>
   <div
     class="vm-card card--clickable"
-    :class="{ 'vm-card--stopped': !isRunning, 'card--open': active }"
+    :class="{ 'vm-card--stopped': !isRunning, 'card--open': active, 'card--yellow': statusBadge.cls === 'badge--yellow', 'card--red': statusBadge.cls === 'badge--red' }"
     tabindex="0"
     role="button"
     :aria-expanded="!!active"
@@ -345,24 +345,8 @@ function formatBytes(bytes: number): string {
   margin-right: 0.3rem;
 }
 
-.bar {
-  height: 6px;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
 
-.bar__fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .bar__fill {
-    transition: none;
-  }
-}
 .vm-card__gauges {
   display: flex;
   justify-content: space-around;
