@@ -37,7 +37,7 @@ function formatBytes(bytes: number): string {
 <template>
   <div
     class="dataset-card card--clickable"
-    :class="{ 'card--open': active }"
+    :class="{ 'card--open': active, 'card--yellow': statusColor === 'yellow', 'card--red': statusColor === 'red' }"
     tabindex="0"
     role="button"
     :aria-expanded="!!active"
@@ -97,27 +97,11 @@ function formatBytes(bytes: number): string {
   flex-shrink: 0;
 }
 
-.bar {
-  height: 6px;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
 
-.bar__fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-}
 
 .dataset-card__usage-text {
   font-size: 0.8rem;
   color: var(--text-dim);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bar__fill {
-    transition: none;
-  }
-}
 </style>

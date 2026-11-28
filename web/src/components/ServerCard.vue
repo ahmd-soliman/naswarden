@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import RingGauge from './RingGauge.vue'
+import GaugeStat from './GaugeStat.vue'
 import { computed } from 'vue'
 import type { ServerInfo } from '../composables/usePoolSocket'
-import { formatBitrate, tempColor as tempRingColor, tempPercent, usageTone } from '../composables/format'
+import { formatBitrate, tempColor as tempRingColor, tempPercent } from '../composables/format'
 import { appsUpdateText, updateBadge } from '../composables/updateInfo'
 
 const props = defineProps<{ server: ServerInfo; active?: boolean }>()
@@ -11,12 +11,6 @@ defineEmits<{ select: [] }>()
 const memPercent = computed(() => {
   if (props.server.mem_total === 0) return 0
   return Math.round((props.server.mem_used / props.server.mem_total) * 100)
-})
-
-const memColor = computed(() => {
-  if (memPercent.value >= 90) return 'red'
-  if (memPercent.value >= 70) return 'yellow'
-  return 'green'
 })
 
 function formatBytes(bytes: number): string {
@@ -51,75 +45,62 @@ function formatUptime(seconds: number): string {
     @keydown.space.prevent="$emit('select')"
   >
     <div class="server-card__row">
-      <div class="server-card__stat">
-        <span class="server-card__label">Host</span>
-        <span class="server-card__value">{{ server.hostname }}</span>
-      </div>
-      <div class="server-card__stat">
-        <span class="server-card__label">Version</span>
-        <span class="server-card__value">
-          {{ server.version }}
-          <span v-if="updateBadge(server.update)" class="update-pill update-pill--new">
-            <svg class="update-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 16V8M8.5 11.5 12 8l3.5 3.5" />
-            </svg>
-            {{ updateBadge(server.update) }}
+      <div class="server-card__info">
+        <div class="server-card__stat">
+          <span class="server-card__label">Host</span>
+          <span class="server-card__value">{{ server.hostname }}</span>
+        </div>
+        <div class="server-card__stat">
+          <span class="server-card__label">Version</span>
+          <span class="server-card__value">
+            {{ server.version }}
+            <span v-if="updateBadge(server.update)" class="update-pill update-pill--new">
+              <svg class="update-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 16V8M8.5 11.5 12 8l3.5 3.5" />
+              </svg>
+              {{ updateBadge(server.update) }}
+            </span>
+            <span v-else-if="appsUpdateText(server.update)" class="update-pill update-pill--apps">{{ appsUpdateText(server.update) }}</span>
           </span>
-          <span v-else-if="appsUpdateText(server.update)" class="update-pill update-pill--apps">{{ appsUpdateText(server.update) }}</span>
-        </span>
-      </div>
-      <div class="server-card__stat">
-        <span class="server-card__label">Uptime</span>
-        <span class="server-card__value">{{ formatUptime(server.uptime_seconds) }}</span>
-      </div>
-      <div class="server-card__stat">
-        <span class="server-card__label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
-          CPU
-        </span>
-        <RingGauge :percent="server.cpu_percent" :tone="usageTone(server.cpu_percent)" :size="78" :stroke="7" label="CPU" />
-      </div>
-      <div class="server-card__stat">
-        <span class="server-card__label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/></svg>
-          Temp
-        </span>
-        <RingGauge :percent="tempPercent(server.cpu_temp_c)" :color="tempRingColor(server.cpu_temp_c)" :size="78" :stroke="7" label="CPU temperature">{{ server.cpu_temp_c.toFixed(0) }}&deg;</RingGauge>
-      </div>
-      <div v-if="server.net_rx_kbps !== undefined && server.net_tx_kbps !== undefined" class="server-card__stat">
-        <span class="server-card__label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7" transform="rotate(0 12 12)"/></svg>
-          Network
-        </span>
-        <span
-          class="server-card__value"
-          :aria-label="`Network: ${formatBitrate(server.net_rx_kbps)} received, ${formatBitrate(server.net_tx_kbps)} sent`"
-        >
-          <span class="server-card__net" aria-hidden="true">
-            <span>&darr; {{ formatBitrate(server.net_rx_kbps) }}</span>
-            <span>&uarr; {{ formatBitrate(server.net_tx_kbps) }}</span>
+        </div>
+        <div class="server-card__stat">
+          <span class="server-card__label">Uptime</span>
+          <span class="server-card__value">{{ formatUptime(server.uptime_seconds) }}</span>
+        </div>
+        <div v-if="server.net_rx_kbps !== undefined && server.net_tx_kbps !== undefined" class="server-card__stat">
+          <span class="server-card__label">
+            <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7" transform="rotate(0 12 12)"/></svg>
+            Network
           </span>
-        </span>
+          <span
+            class="server-card__value"
+            :aria-label="`Network: ${formatBitrate(server.net_rx_kbps)} received, ${formatBitrate(server.net_tx_kbps)} sent`"
+          >
+            <span class="server-card__net" aria-hidden="true">
+              <span>&darr; {{ formatBitrate(server.net_rx_kbps) }}</span>
+              <span>&uarr; {{ formatBitrate(server.net_tx_kbps) }}</span>
+            </span>
+          </span>
+        </div>
+        <div class="server-card__stat">
+          <span class="server-card__label">System pressure (1/5/15m)</span>
+          <span class="server-card__value server-card__value--nowrap">
+            {{ server.load_percent_1.toFixed(0) }}% / {{ server.load_percent_5.toFixed(0) }}% / {{ server.load_percent_15.toFixed(0) }}%
+          </span>
+        </div>
       </div>
-      <div class="server-card__stat">
-        <span class="server-card__label">System pressure (1/5/15m)</span>
-        <span class="server-card__value">
-          {{ server.load_percent_1.toFixed(0) }}% / {{ server.load_percent_5.toFixed(0) }}% / {{ server.load_percent_15.toFixed(0) }}%
-        </span>
-      </div>
-    </div>
 
-    <div class="server-card__mem">
-      <RingGauge :percent="memPercent" :tone="memColor" :size="84" :stroke="9" label="Memory" />
-      <div class="server-card__mem-header">
-        <span class="server-card__label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="1"/><path d="M6 7v10M10 7v4M14 7v4M18 7v10"/></svg>
-          Memory
-        </span>
-        <span class="server-card__value">
-          {{ formatBytes(server.mem_used) }} / {{ formatBytes(server.mem_total) }} ({{ memPercent }}%)
-        </span>
+      <div class="server-card__gauges">
+        <GaugeStat label="CPU" :percent="server.cpu_percent" :size="64" />
+        <GaugeStat
+          label="Temp"
+          :percent="tempPercent(server.cpu_temp_c)"
+          :color="tempRingColor(server.cpu_temp_c)"
+          :center="`${server.cpu_temp_c.toFixed(0)}°`"
+          :size="64"
+        />
+        <GaugeStat label="Memory" :percent="memPercent" :detail="`${formatBytes(server.mem_used)} / ${formatBytes(server.mem_total)}`" :size="64" />
       </div>
     </div>
   </div>
@@ -136,10 +117,27 @@ function formatUptime(seconds: number): string {
   gap: 1rem;
 }
 
+/* Text stats on the left, the three rings on the right; the rings drop below
+   when the card gets narrow (the docked panel). */
 .server-card__row {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem 2rem;
+}
+
+.server-card__info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+  flex: 1 1 24rem;
+}
+
+.server-card__gauges {
+  display: flex;
   gap: 1.5rem;
+  margin-left: auto;
 }
 
 .server-card__stat {
@@ -195,6 +193,10 @@ function formatUptime(seconds: number): string {
   margin-right: 0.3rem;
 }
 
+.server-card__value--nowrap {
+  white-space: nowrap;
+}
+
 .server-card__value {
   font-size: 0.9rem;
   font-family: ui-monospace, monospace;
@@ -210,37 +212,7 @@ function formatUptime(seconds: number): string {
   color: var(--crit-t);
 }
 
-.server-card__mem {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 1rem;
-}
 
-.server-card__mem-header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.2rem;
-}
 
-.bar {
-  height: 8px;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
 
-.bar__fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bar__fill {
-    transition: none;
-  }
-}
 </style>

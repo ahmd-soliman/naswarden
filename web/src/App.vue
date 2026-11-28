@@ -43,6 +43,8 @@ import { useWide } from './composables/useWide'
 import { serviceAttention, serviceLabel, sharesOf } from './composables/services'
 import { matchesProtection, protectionAttention, protectionSummary, taskKey } from './composables/protection'
 import { usePanel } from './composables/usePanel'
+import { useCardNav } from './composables/useCardNav'
+import { useInputModality } from './composables/useInputModality'
 import { matchesContainer, matchesDataset, matchesDisk, matchesPool, matchesStack, matchesVM, normalizeQuery } from './composables/search'
 
 const build = useVersion()
@@ -411,6 +413,8 @@ const drawerBack = computed(() =>
 // covering it, so a row can be compared against its neighbours.
 const wide = useWide(1200)
 const { toggle, select } = usePanel(selectedTarget, wide)
+useCardNav()
+useInputModality()
 const isOpen = (t: SelectionTarget) => selectedTarget.value !== null && targetKey(selectedTarget.value) === targetKey(t)
 function toggleStack(name: string) {
   toggle({ kind: 'stack', name }, stackActive(name))
@@ -1144,47 +1148,8 @@ class="rail__item rail__item--pool" :class="railClass('pools')" :aria-current="a
   color: var(--text);
   box-shadow: inset 2px 0 0 var(--rail-accent, var(--border));
 }
-.rail__item--server { --rail-accent: var(--server); }
-.rail__item--pool,
-.rail__item--disk { --rail-accent: var(--pool); }
-.rail__item--dataset { --rail-accent: var(--dataset); }
-.rail__item--vm { --rail-accent: var(--vm); }
-.rail__item--protection { --rail-accent: var(--pool); }
-.rail__item--stack { --rail-accent: var(--stack); }
-.rail__item--container { --rail-accent: var(--container); }
-
-.rail__item--server.active svg,
-.rail__item--server.scroll-active svg {
-  color: var(--server);
-}
-.rail__item--pool.active svg,
-.rail__item--pool.scroll-active svg {
-  color: var(--pool);
-}
-.rail__item--disk.active svg,
-.rail__item--disk.scroll-active svg {
-  color: var(--pool); /* disks belong to pools */
-}
-.rail__item--dataset.active svg,
-.rail__item--dataset.scroll-active svg {
-  color: var(--dataset);
-}
-.rail__item--protection.active svg,
-.rail__item--protection.scroll-active svg {
-  color: var(--pool);
-}
-.rail__item--vm.active svg,
-.rail__item--vm.scroll-active svg {
-  color: var(--vm);
-}
-.rail__item--stack.active svg,
-.rail__item--stack.scroll-active svg {
-  color: var(--stack);
-}
-.rail__item--container.active svg,
-.rail__item--container.scroll-active svg {
-  color: var(--container);
-}
+/* The selected item is neutral; it no longer takes the section's type colour. */
+.rail__item { --rail-accent: var(--text); }
 
 .app__content {
   flex: 1;

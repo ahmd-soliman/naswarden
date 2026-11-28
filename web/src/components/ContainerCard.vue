@@ -30,7 +30,7 @@ function formatBytes(bytes: number): string {
 <template>
   <div
     class="container-card card--clickable"
-    :class="{ 'container-card--stopped': !isRunning, 'card--open': active }"
+    :class="{ 'container-card--stopped': !isRunning, 'card--open': active, 'card--red': badge.cls === 'badge--red' }"
     tabindex="0"
     role="button"
     :aria-expanded="!!active"
@@ -49,8 +49,8 @@ function formatBytes(bytes: number): string {
 
     <template v-if="isRunning">
       <div class="container-card__gauges">
-        <GaugeStat label="CPU" :percent="container.cpu_percent" :detail="`${container.cpu_percent.toFixed(1)}%`" />
-        <GaugeStat label="Memory" :percent="memPercent" :detail="`${formatBytes(container.mem_used)} / ${formatBytes(container.mem_limit)}`" />
+        <GaugeStat label="CPU" :size="48" :percent="container.cpu_percent" :detail="`${container.cpu_percent.toFixed(1)}%`" />
+        <GaugeStat label="Memory" :size="48" :percent="memPercent" :detail="`${formatBytes(container.mem_used)} / ${formatBytes(container.mem_limit)}`" />
       </div>
     </template>
     <div v-else class="container-card__status">{{ container.status }}</div>
@@ -128,30 +128,15 @@ function formatBytes(bytes: number): string {
   margin-right: 0.3rem;
 }
 
-.bar {
-  height: 6px;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
 
-.bar__fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-}
 
 .container-card__status {
   font-size: 0.8rem;
   color: var(--text-dim);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bar__fill {
-    transition: none;
-  }
-}
 .container-card__gauges {
+  margin-top: auto; /* rings line up along the bottom of a row of cards */
   display: flex;
   justify-content: space-around;
   gap: 0.5rem;

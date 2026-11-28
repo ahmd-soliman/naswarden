@@ -13,15 +13,23 @@ const backButton = ref<HTMLButtonElement | null>(null)
 // users land on the card they activated, not at the top of the page.
 let returnFocusTo: HTMLElement | null = null
 
+// A docked panel opened from a table row or a card leaves focus there, so the
+// arrow keys keep moving through the list and the panel follows (see ListTable
+// and useCardNav).
+const keepFocusInTable = () => !!props.docked && !!document.activeElement?.closest('.lt, .card--clickable, .prot .row')
+
 watch(
   () => props.open,
   async (open) => {
     if (open) {
       returnFocusTo = document.activeElement as HTMLElement | null
       await nextTick()
-      closeButton.value?.focus()
+      if (!keepFocusInTable()) closeButton.value?.focus()
     } else if (returnFocusTo && document.contains(returnFocusTo)) {
-      returnFocusTo.focus()
+      // Only when focus is lost or inside the panel: if the arrow keys moved it
+      // to another card or row meanwhile, it stays where the user is.
+      const a = document.activeElement
+      if (!a || a === document.body || drawer.value?.contains(a)) returnFocusTo.focus()
       returnFocusTo = null
     }
   },
@@ -33,7 +41,7 @@ watch(
 watch(
   () => props.title,
   async () => {
-    if (!props.open) return
+    if (!props.open || keepFocusInTable()) return
     await nextTick()
     ;(backButton.value ?? closeButton.value)?.focus()
   },

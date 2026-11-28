@@ -4,13 +4,18 @@ import { usageTone } from '../composables/format'
 
 // A ring with a caption and a detail line underneath; the unit of the
 // CPU / memory / disk rows on the VM and container cards.
-const props = withDefaults(defineProps<{ percent: number; label: string; detail?: string; size?: number }>(), { size: 60, detail: undefined })
+const props = withDefaults(
+  defineProps<{ percent: number; label: string; detail?: string; size?: number; color?: string; center?: string }>(),
+  { size: 60, detail: undefined, color: undefined, center: undefined },
+)
 const p = () => Math.max(0, Math.min(100, props.percent))
 </script>
 
 <template>
   <div class="gs">
-    <RingGauge :percent="p()" :tone="usageTone(p())" :size="size" :stroke="6" :label="label" />
+    <RingGauge :percent="p()" :tone="usageTone(p())" :color="color" :size="size" :stroke="size < 56 ? 5 : 6" :label="label">
+      <template v-if="center">{{ center }}</template>
+    </RingGauge>
     <span class="gs__label">{{ label }}</span>
     <span v-if="detail" class="gs__detail">{{ detail }}</span>
   </div>

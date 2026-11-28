@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Interface, ServerInfo } from '../composables/usePoolSocket'
-import { formatBitrate } from '../composables/format'
+import RingGauge from './RingGauge.vue'
+import { formatBitrate, usageTone } from '../composables/format'
 import { appsUpdateText, safeLink, updateBadge } from '../composables/updateInfo'
 
 const props = defineProps<{ server: ServerInfo }>()
@@ -24,7 +25,7 @@ function formatBytes(bytes: number): string {
 }
 
 // Link utilisation for a physical interface: the busier direction against the
-// link speed. Bridges report the speed of a virtual link, so no bar for them.
+// link speed. Bridges report the speed of a virtual link, so no ring for them.
 function utilisation(iface: Interface): number | null {
   if (iface.type !== 'PHYSICAL' || !iface.speed_mbps || iface.rx_kbps === undefined || iface.tx_kbps === undefined) return null
   return (Math.max(iface.rx_kbps, iface.tx_kbps) / (iface.speed_mbps * 1000)) * 100
@@ -71,19 +72,16 @@ function utilisation(iface: Interface): number | null {
         <div><small>Received</small>{{ formatBitrate(iface.rx_kbps) }}</div>
         <div><small>Sent</small>{{ formatBitrate(iface.tx_kbps) }}</div>
       </div>
-      <template v-if="utilisation(iface) !== null">
-        <div
-          class="iface__util"
-          role="meter"
-          :aria-label="`${iface.name} link utilisation`"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-valuenow="Math.round(utilisation(iface)!)"
-        >
-          <i :style="{ width: Math.max(utilisation(iface)!, 0.5) + '%' }" />
-        </div>
-        <div class="iface__addr">{{ utilisation(iface)!.toFixed(1) }}% of link speed</div>
-      </template>
+      <div v-if="utilisation(iface) !== null" class="iface__link">
+        <RingGauge
+          :percent="utilisation(iface)!"
+          :tone="usageTone(utilisation(iface)!)"
+          :size="52"
+          :stroke="6"
+          :label="`${iface.name} link utilisation`"
+        />
+        <span class="iface__addr">{{ utilisation(iface)!.toFixed(1) }}% of link speed</span>
+      </div>
       <div v-for="addr in iface.addresses" :key="addr" class="iface__addr">{{ addr }}</div>
     </div>
   </div>
@@ -114,17 +112,11 @@ function utilisation(iface: Interface): number | null {
   font-size: 0.8rem;
   text-transform: uppercase;
 }
-.iface__util {
-  height: 6px;
-  background: var(--border);
-  border-radius: 999px;
+.iface__link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin: 0.5rem 0 0.35rem;
-  overflow: hidden;
-}
-.iface__util i {
-  display: block;
-  height: 100%;
-  background: var(--stack);
 }
 .iface__addr {
   color: var(--text-dim);

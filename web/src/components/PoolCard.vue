@@ -49,7 +49,7 @@ function formatRelativeTime(ts: number): string {
 <template>
   <div
     class="pool-card card--clickable"
-    :class="{ 'card--open': active }"
+    :class="{ 'card--open': active, 'card--yellow': ringTone === 'yellow', 'card--red': ringTone === 'red' }"
     tabindex="0"
     role="button"
     :aria-expanded="!!active"
@@ -65,7 +65,7 @@ function formatRelativeTime(ts: number): string {
     <div class="pool-card__usage">
       <RingGauge :percent="usedPercent" :tone="ringTone" :size="84" :stroke="9" label="Pool usage" />
       <span class="pool-card__usage-text">
-        {{ formatBytes(capacity.used) }} / {{ formatBytes(capacity.total) }} ({{ usedPercent }}%)
+        {{ formatBytes(capacity.used) }} / {{ formatBytes(capacity.total) }}
       </span>
     </div>
 
@@ -128,18 +128,7 @@ function formatRelativeTime(ts: number): string {
   gap: 1rem;
 }
 
-.bar {
-  height: 8px;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
 
-.bar__fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-}
 
 .pool-card__usage-text {
   font-size: 0.85rem;
@@ -222,9 +211,6 @@ function formatRelativeTime(ts: number): string {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar__fill {
-    transition: none;
-  }
   .rep-dot--running {
     animation: none;
   }

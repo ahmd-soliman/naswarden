@@ -52,7 +52,7 @@ const mode = defineModel<ViewMode>({ required: true })
   color: var(--text);
 }
 .view-toggle button:focus-visible {
-  outline: 2px solid var(--ok-t);
+  outline: 2px solid var(--text);
   outline-offset: -2px;
 }
 .view-toggle svg {

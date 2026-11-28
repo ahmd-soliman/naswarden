@@ -33,7 +33,7 @@ Light theme (follows the system by default; the switch in the top bar picks Syst
 
 ### 1. ZFS Quota Utilization & Pool Health
 - **Dataset Quota Tracking**: Discovers all datasets with `quota` or `refquota` configured. Displays live space consumed vs. limit, quota source, compression algorithm, ratio, record size, and space held by snapshots.
-- **Visual Thresholds**: Color-coded utilization bars (green `< 70%`, yellow `70%–89%`, red `≥ 90%`).
+- **Visual Thresholds**: Color-coded utilization rings (green `< 70%`, yellow `70%–89%`, red `≥ 90%`; temperatures fade from green to red).
 - **Usable Capacity**: The pool card shows the space files can actually use (the root dataset's used + available, as in `zfs list`), not the zpool's raw size, which counts RAIDZ parity and the ZFS reserve. The raw size stays in the pool's detail panel.
 - **Pool Topology & Scans**: Tracks pool status (`ONLINE`, `DEGRADED`, `FAULTED`), vdev topology (mirrors, bare disks, stripes), per-disk read/write/checksum errors, fragmentation, and scrub/resilver progress.
 
