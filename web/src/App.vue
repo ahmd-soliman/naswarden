@@ -1312,6 +1312,11 @@ section h2 {
     flex-wrap: wrap;
     row-gap: 0.75rem;
   }
+  .topbar-actions {
+    flex-wrap: wrap; /* alert pill, age, live and theme switch no longer overflow a 320px screen */
+    row-gap: 0.5rem;
+    max-width: 100%;
+  }
   .app__search {
     order: 3;
     flex-basis: 100%;

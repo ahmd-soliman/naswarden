@@ -78,6 +78,13 @@ body {
   min-width: 0;
   flex: 1 1 135px;
 }
+/* On the narrowest phones the three rings (with the memory detail line) are
+   wider than the card; let them wrap instead of pushing the page sideways. */
+.server-card .server-card__gauges {
+  flex-wrap: wrap;
+  max-width: 100%;
+  row-gap: 0.75rem;
+}
 /* A no-wrap readout (system pressure) must not shrink below its text, or it
    spills into the rings next to it; it wraps to its own line instead. */
 .server-card .server-card__stat.server-card__stat:has(.server-card__value--nowrap) {
