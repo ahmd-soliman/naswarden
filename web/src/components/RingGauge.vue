@@ -19,6 +19,8 @@ const r = computed(() => (props.size - props.stroke) / 2)
 const circ = computed(() => 2 * Math.PI * r.value)
 const clamped = computed(() => Math.max(0, Math.min(100, props.percent || 0)))
 const offset = computed(() => circ.value * (1 - clamped.value / 100))
+// "100%" is one glyph wider than the rest; shrink it so it clears the stroke.
+const fontSize = computed(() => Math.max(10, props.size * (Math.round(clamped.value) >= 100 ? 0.2 : 0.26)))
 const color_ = computed(() => props.color ?? `var(--${{ green: 'ok', yellow: 'warn', red: 'crit' }[props.tone]})`)
 </script>
 
@@ -40,7 +42,7 @@ const color_ = computed(() => props.color ?? `var(--${{ green: 'ok', yellow: 'wa
         :transform="`rotate(-90 ${size / 2} ${size / 2})`"
       />
     </svg>
-    <span class="ring__text" :style="{ fontSize: Math.max(11.2, size * 0.26) + 'px' }" aria-hidden="true"><slot>{{ Math.round(clamped) }}%</slot></span>
+    <span class="ring__text" :style="{ fontSize: fontSize + 'px' }" aria-hidden="true"><slot>{{ Math.round(clamped) }}%</slot></span>
   </span>
 </template>
 
