@@ -65,7 +65,7 @@ function formatRelativeTime(ts: number): string {
     <div class="pool-card__usage">
       <RingGauge :percent="usedPercent" :tone="ringTone" :size="84" :stroke="9" label="Pool usage" />
       <span class="pool-card__usage-text">
-        {{ formatBytes(capacity.used) }} / {{ formatBytes(capacity.total) }} ({{ usedPercent }}%)
+        {{ formatBytes(capacity.used) }} / {{ formatBytes(capacity.total) }}
       </span>
     </div>
 

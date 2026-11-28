@@ -14,7 +14,7 @@ const hasRange = computed(() => props.disk.temp_7d_min !== undefined && props.di
 <template>
   <span class="temp" role="img" :aria-label="label" :title="label">
     <template v-if="disk.temp_c !== undefined">
-      <RingGauge :percent="tempPercent(disk.temp_c)" :color="tempColor(disk.temp_c)" :size="36" :stroke="4" label="Temperature" aria-hidden="true">{{ Math.round(disk.temp_c) }}&deg;</RingGauge>
+      <RingGauge :percent="tempPercent(disk.temp_c)" :color="tempColor(disk.temp_c)" :size="40" :stroke="4" label="Temperature" aria-hidden="true">{{ Math.round(disk.temp_c) }}&deg;</RingGauge>
       <template v-if="hasRange">
         <span class="temp__range" aria-hidden="true">{{ Math.round(disk.temp_7d_min!) }}&ndash;{{ Math.round(disk.temp_7d_max!) }}&deg;</span>
       </template>
