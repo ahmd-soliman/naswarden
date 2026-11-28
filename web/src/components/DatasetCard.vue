@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RingGauge from './RingGauge.vue'
 import { computed } from 'vue'
 import type { Dataset } from '../composables/usePoolSocket'
 import { splitPath } from '../composables/format'
@@ -52,9 +53,7 @@ function formatBytes(bytes: number): string {
       <span class="badge" :class="`badge--${statusColor}`">{{ usedPercent }}%</span>
     </div>
 
-    <div class="bar">
-      <div class="bar__fill" :class="`badge--${statusColor}`" :style="{ width: Math.min(usedPercent, 100) + '%' }" />
-    </div>
+    <RingGauge class="gauge" :percent="Math.min(usedPercent, 100)" :tone="statusColor" label="Usage" />
 
     <div class="dataset-card__usage-text">
       {{ formatBytes(dataset.used) }} / {{ formatBytes(dataset.quota) }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GaugeStat from './GaugeStat.vue'
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { VM } from '../composables/usePoolSocket'
@@ -58,12 +59,6 @@ const memPercent = computed(() => {
   return Math.round((props.vm.mem_used / props.vm.mem_total) * 100)
 })
 
-const memColor = computed(() => {
-  if (memPercent.value >= 90) return 'red'
-  if (memPercent.value >= 70) return 'yellow'
-  return 'green'
-})
-
 const diskPercent = computed(() => {
   if (props.vm.disk_total === 0) return 0
   return Math.round((props.vm.disk_used / props.vm.disk_total) * 100)
@@ -108,9 +103,6 @@ function formatBytes(bytes: number): string {
       </div>
     </div>
 
-    <div class="vm-card__strip" aria-hidden="true">
-      <i :class="isRunning ? 'seg--ok' : 'seg--gray'" />
-    </div>
 
     <div class="vm-card__meta">
       <div class="vm-card__os-wrap">
@@ -129,33 +121,19 @@ function formatBytes(bytes: number): string {
     </div>
 
     <template v-if="isRunning">
-      <div class="vm-card__stat">
-        <span class="vm-card__stat-label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
-          CPU
-        </span>
-        <span>
-          <template v-if="vm.cpu_cores">{{ vm.cpu_cores }} vCPU · </template>
-          {{ vm.cpu_percent.toFixed(1) }}%
-        </span>
-      </div>
-      <div class="vm-card__stat">
-        <span class="vm-card__stat-label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="1"/><path d="M6 7v10M10 7v4M14 7v4M18 7v10"/></svg>
-          Memory
-        </span>
-        <span>{{ formatBytes(vm.mem_used) }} / {{ formatBytes(vm.mem_total) }}</span>
-      </div>
-      <div class="bar">
-        <div class="bar__fill" :class="`badge--${memColor}`" :style="{ width: Math.min(memPercent, 100) + '%' }" />
-      </div>
-
-      <div v-if="vm.disk_total > 0" class="vm-card__stat vm-card__stat--disk">
-        <span class="vm-card__stat-label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
-          Disk zvol <template v-if="vm.disk_pool">({{ vm.disk_pool }})</template>
-        </span>
-        <span>{{ formatBytes(vm.disk_used) }} / {{ formatBytes(vm.disk_total) }}<template v-if="diskPercent > 0"> ({{ diskPercent }}%)</template></span>
+      <div class="vm-card__gauges">
+        <GaugeStat
+          label="CPU"
+          :percent="vm.cpu_percent"
+          :detail="vm.cpu_cores ? `${vm.cpu_cores} vCPU` : `${vm.cpu_percent.toFixed(1)}%`"
+        />
+        <GaugeStat label="Memory" :percent="memPercent" :detail="`${formatBytes(vm.mem_used)} / ${formatBytes(vm.mem_total)}`" />
+        <GaugeStat
+          v-if="vm.disk_total > 0"
+          :label="vm.disk_pool ? `Disk · ${vm.disk_pool}` : 'Disk'"
+          :percent="diskPercent"
+          :detail="`${formatBytes(vm.disk_used)} / ${formatBytes(vm.disk_total)}`"
+        />
       </div>
     </template>
     <div v-else class="vm-card__stopped-block">
@@ -256,25 +234,9 @@ function formatBytes(bytes: number): string {
   color: var(--tone-silver-t);
 }
 
-.vm-card__strip {
-  display: flex;
-  gap: 3px;
-}
 
-.vm-card__strip i {
-  flex: 1;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--border);
-}
 
-.seg--ok {
-  background: var(--ok) !important;
-}
 
-.seg--gray {
-  background: var(--gray) !important;
-}
 
 .vm-card__meta {
   display: flex;
@@ -400,5 +362,11 @@ function formatBytes(bytes: number): string {
   .bar__fill {
     transition: none;
   }
+}
+.vm-card__gauges {
+  display: flex;
+  justify-content: space-around;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
 }
 </style>

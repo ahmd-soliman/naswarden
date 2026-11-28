@@ -41,3 +41,13 @@ export function splitPath(name: string): { parent: string; leaf: string } {
   if (i < 0 || i === name.length - 1) return { parent: '', leaf: name }
   return { parent: name.slice(0, i + 1), leaf: name.slice(i + 1) }
 }
+
+// Smooth green -> red for a temperature: hue 130 (green) at `lo` down to 0 (red) at `hi`.
+export function tempColor(c: number, lo = 30, hi = 85): string {
+  const t = Math.max(0, Math.min(1, (c - lo) / (hi - lo)))
+  return `hsl(${Math.round(130 * (1 - t))} 75% 50%)`
+}
+export const tempPercent = (c: number, lo = 20, hi = 100) => Math.max(0, Math.min(100, ((c - lo) / (hi - lo)) * 100))
+
+// Status tone for a usage percentage (memory, disk, CPU).
+export const usageTone = (p: number): 'green' | 'yellow' | 'red' => (p >= 90 ? 'red' : p >= 70 ? 'yellow' : 'green')

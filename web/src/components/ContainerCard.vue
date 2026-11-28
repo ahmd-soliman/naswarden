@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GaugeStat from './GaugeStat.vue'
 import { computed } from 'vue'
 import type { Container } from '../composables/usePoolSocket'
 import { memberBadge } from '../composables/useStacks'
@@ -12,12 +13,6 @@ const badge = computed(() => memberBadge(props.container))
 const memPercent = computed(() => {
   if (!isRunning.value || props.container.mem_limit === 0) return 0
   return Math.round((props.container.mem_used / props.container.mem_limit) * 100)
-})
-
-const memColor = computed(() => {
-  if (memPercent.value >= 90) return 'red'
-  if (memPercent.value >= 70) return 'yellow'
-  return 'green'
 })
 
 function formatBytes(bytes: number): string {
@@ -53,22 +48,9 @@ function formatBytes(bytes: number): string {
     <div class="container-card__image" :title="container.image">{{ container.image }}</div>
 
     <template v-if="isRunning">
-      <div class="container-card__stat">
-        <span class="container-card__stat-label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
-          CPU
-        </span>
-        <span>{{ container.cpu_percent.toFixed(1) }}%</span>
-      </div>
-      <div class="container-card__stat">
-        <span class="container-card__stat-label">
-          <svg class="metric-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="1"/><path d="M6 7v10M10 7v4M14 7v4M18 7v10"/></svg>
-          Memory
-        </span>
-        <span>{{ formatBytes(container.mem_used) }} / {{ formatBytes(container.mem_limit) }}</span>
-      </div>
-      <div class="bar">
-        <div class="bar__fill" :class="`badge--${memColor}`" :style="{ width: Math.min(memPercent, 100) + '%' }" />
+      <div class="container-card__gauges">
+        <GaugeStat label="CPU" :percent="container.cpu_percent" :detail="`${container.cpu_percent.toFixed(1)}%`" />
+        <GaugeStat label="Memory" :percent="memPercent" :detail="`${formatBytes(container.mem_used)} / ${formatBytes(container.mem_limit)}`" />
       </div>
     </template>
     <div v-else class="container-card__status">{{ container.status }}</div>
@@ -168,5 +150,11 @@ function formatBytes(bytes: number): string {
   .bar__fill {
     transition: none;
   }
+}
+.container-card__gauges {
+  display: flex;
+  justify-content: space-around;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
 }
 </style>

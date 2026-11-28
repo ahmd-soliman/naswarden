@@ -1,29 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Disk } from '../composables/usePoolSocket'
-import { tempRangeLabel, tempTone } from '../composables/useDisks'
+import RingGauge from './RingGauge.vue'
+import { tempColor, tempPercent } from '../composables/format'
+import { tempRangeLabel } from '../composables/useDisks'
 
 const props = defineProps<{ disk: Disk }>()
 
-// Fixed scale so bars are comparable between rows.
-const LO = 20
-const HI = 70
-const pos = (v: number) => `${Math.max(0, Math.min(100, ((v - LO) / (HI - LO)) * 100))}%`
-
 const label = computed(() => tempRangeLabel(props.disk))
-const tone = computed(() => (props.disk.temp_c === undefined ? 'gray' : tempTone(props.disk.temp_c)))
 const hasRange = computed(() => props.disk.temp_7d_min !== undefined && props.disk.temp_7d_max !== undefined)
 </script>
 
 <template>
   <span class="temp" role="img" :aria-label="label" :title="label">
     <template v-if="disk.temp_c !== undefined">
-      <span class="temp__now" :class="`temp__now--${tone}`" aria-hidden="true">{{ Math.round(disk.temp_c) }}&deg;</span>
+      <RingGauge :percent="tempPercent(disk.temp_c)" :color="tempColor(disk.temp_c)" :size="36" :stroke="4" label="Temperature" aria-hidden="true">{{ Math.round(disk.temp_c) }}&deg;</RingGauge>
       <template v-if="hasRange">
-        <span class="temp__bar" aria-hidden="true">
-          <i :style="{ left: pos(disk.temp_7d_min!), width: `calc(${pos(disk.temp_7d_max!)} - ${pos(disk.temp_7d_min!)})` }" />
-          <u :class="`temp__mark--${tone}`" :style="{ left: `calc(${pos(disk.temp_c)} - 1px)` }" />
-        </span>
         <span class="temp__range" aria-hidden="true">{{ Math.round(disk.temp_7d_min!) }}&ndash;{{ Math.round(disk.temp_7d_max!) }}&deg;</span>
       </template>
     </template>

@@ -22,3 +22,17 @@ export function poolCapacity(pool: Pick<Pool, 'size' | 'allocated' | 'usable_siz
   const used = usable ? (pool.usable_used ?? 0) : pool.allocated
   return { used, total, percent: total > 0 ? Math.round((used / total) * 100) : 0, usable }
 }
+
+export type RingTone = 'green' | 'yellow' | 'red'
+
+const rank: Record<RingTone, number> = { green: 0, yellow: 1, red: 2 }
+
+/**
+ * Tone of the pool's usage ring: the worse of its health and how full it is
+ * (yellow from 80% used, red from 90%). A full ZFS pool slows down badly, so a
+ * healthy but nearly full pool must not read as fine.
+ */
+export function poolRingTone(health: RingTone, percent: number): RingTone {
+  const fullness: RingTone = percent >= 90 ? 'red' : percent >= 80 ? 'yellow' : 'green'
+  return rank[fullness] > rank[health] ? fullness : health
+}
