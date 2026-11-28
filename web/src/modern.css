@@ -78,6 +78,11 @@ body {
   min-width: 0;
   flex: 1 1 135px;
 }
+/* A no-wrap readout (system pressure) must not shrink below its text, or it
+   spills into the rings next to it; it wraps to its own line instead. */
+.server-card .server-card__stat.server-card__stat:has(.server-card__value--nowrap) {
+  min-width: max-content;
+}
 .server-card .server-card__label.server-card__label {
   font-size: 0.7rem;
   font-weight: 600;
