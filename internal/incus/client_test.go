@@ -309,3 +309,23 @@ func TestPrevCPUPrunedForDeletedInstances(t *testing.T) {
 		t.Fatal("sample for a live instance should be kept")
 	}
 }
+
+func TestCPUPercent(t *testing.T) {
+	const sec = int64(1e9)
+	tests := []struct {
+		name  string
+		delta int64
+		cores int
+		want  float64
+	}{
+		{"one of six cores", sec, 6, 16.7},
+		{"all cores busy", 6 * sec, 6, 100},
+		{"single vCPU", sec, 1, 100},
+		{"no limit stays per-core", sec, 0, 100},
+	}
+	for _, tt := range tests {
+		if got := cpuPercent(tt.delta, sec, tt.cores); got != tt.want {
+			t.Errorf("%s: cpuPercent = %v; want %v", tt.name, got, tt.want)
+		}
+	}
+}

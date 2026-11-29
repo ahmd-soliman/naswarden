@@ -304,8 +304,7 @@ func (c *Client) ListInstances(ctx context.Context) ([]Instance, error) {
 					deltaNs := raw.State.CPU.Usage - prev.usageNs
 					durationNs := now.Sub(prev.timestamp).Nanoseconds()
 					if durationNs > 0 && deltaNs >= 0 {
-						pct := (float64(deltaNs) / float64(durationNs)) * 100.0
-						inst.CPUPercent = math.Round(pct*10) / 10
+						inst.CPUPercent = cpuPercent(deltaNs, durationNs, inst.CPUCores)
 					}
 				}
 				c.prevCPU[raw.Name] = cpuSample{
@@ -333,6 +332,16 @@ func (c *Client) ListInstances(ctx context.Context) ([]Instance, error) {
 	}
 
 	return instances, nil
+}
+
+// cpuPercent is CPU time over wall time as a share of the instance's vCPUs
+// (0-100). With no vCPU limit (cores <= 0) it stays per-core, as in top.
+func cpuPercent(deltaNs, durationNs int64, cores int) float64 {
+	pct := float64(deltaNs) / float64(durationNs) * 100.0
+	if cores > 0 {
+		pct /= float64(cores)
+	}
+	return math.Round(pct*10) / 10
 }
 
 func parseCPUCores(val string) int {
