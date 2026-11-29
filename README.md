@@ -69,6 +69,10 @@ Light theme (follows the system by default; the switch in the top bar picks Syst
 
 ---
 
+### Install as an app
+
+NasWarden has a web app manifest, so a phone or desktop browser can add it to the home screen and open it in its own window. Chrome and Edge only offer a real install over HTTPS (or `localhost`), for example behind your reverse proxy; iOS Safari's "Add to Home Screen" also works over plain HTTP. There is no service worker and nothing is cached offline on purpose: a monitoring view must never show old data as if it were live.
+
 ## Zero-Mutation Read-Only Architecture
 
 **NasWarden** is strictly a read-only telemetry dashboard. It never changes the host, starts or stops containers, or alters datasets. What it could do if it were compromised depends on the access you give it:
