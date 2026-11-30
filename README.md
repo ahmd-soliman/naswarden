@@ -4,7 +4,9 @@ A fast, glanceable, real-time monitoring dashboard and telemetry exporter for **
 
 **[Live demo](https://ahmd-soliman.github.io/naswarden/)** with made-up data, no install needed.
 
-**NasWarden** was built to fill a critical gap: standard monitoring tools (`df`, `node-exporter`) only track per-*mountpoint* disk usage and are completely blind to **ZFS dataset-level quota and refquota limits**. On TrueNAS systems where app data, backups, and user home directories are capped using dataset properties, exhaustion happens silently without mountpoint-level alerts.
+> **AI disclosure:** NasWarden is developed with AI assistance. I decide the design, review every change, and run it on my own TrueNAS. CI runs tests and lint on each PR.
+
+**NasWarden** started as one page that answers "is my NAS okay?" without clicking through a dozen TrueNAS screens. `df` and `node-exporter` show the quota-limited size of each mountpoint, but not snapshot usage, unmounted datasets or zvols, so NasWarden also tracks **ZFS dataset quota and refquota** use directly.
 
 NasWarden monitors dataset quota utilization in real time, and expands into a unified, single-page operational board covering the entire host:
 - **ZFS Dataset Quotas & Storage Pools**
