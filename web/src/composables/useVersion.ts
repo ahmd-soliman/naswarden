@@ -24,6 +24,10 @@ export function versionDetail(info: BuildInfo): string {
 export function useVersion() {
   const info = ref<BuildInfo | null>(null)
   onMounted(async () => {
+    if (import.meta.env.VITE_DEMO) {
+      info.value = { version: 'live demo', commit: 'unknown', date: 'unknown' }
+      return
+    }
     try {
       const res = await fetch('/version')
       if (res.ok) info.value = (await res.json()) as BuildInfo

@@ -319,6 +319,43 @@ export function usePoolSocket() {
   let socket: WebSocket | null = null
   let retryDelayMs = 1000
 
+  function apply(msg: StateMessage | ErrorMessage) {
+    if (msg.type === 'error') {
+      serverError.value = msg.message
+      serverHint.value = msg.hint || null
+    } else if (msg.type === 'state') {
+      serverError.value = null
+      serverHint.value = null
+      docker.value = msg.docker ?? null
+      server.value = msg.server
+      // ?? []: an older backend sent null for an empty list, which blanked
+      // the page (datasets on a TrueNAS without quotas).
+      pools.value = msg.pools ?? []
+      datasets.value = msg.datasets ?? []
+      containers.value = msg.containers ?? []
+      vms.value = msg.vms ?? []
+      disks.value = msg.disks ?? []
+      alerts.value = msg.alerts ?? []
+      replications.value = msg.replications ?? []
+      services.value = msg.services ?? []
+      shares.value = msg.shares ?? []
+      protection.value = msg.protection ?? []
+      updatedAt.value = msg.updated_at ?? null
+      staleSources.value = msg.stale_sources ?? []
+    }
+  }
+
+  // Static live demo (npm run build:demo): play the made-up state in the
+  // browser instead of connecting to a backend. Dead code in normal builds.
+  let demoTimer: ReturnType<typeof setInterval> | undefined
+  async function startDemo() {
+    const { demoState } = await import('../../scripts/demo-state.mjs')
+    const push = () => apply(demoState() as StateMessage)
+    connected.value = true
+    push()
+    demoTimer = setInterval(push, 2000)
+  }
+
   function connect() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     socket = new WebSocket(`${protocol}//${window.location.host}/ws`)
@@ -328,32 +365,7 @@ export function usePoolSocket() {
       retryDelayMs = 1000
     }
 
-    socket.onmessage = (event) => {
-      const msg = JSON.parse(event.data) as StateMessage | ErrorMessage
-      if (msg.type === 'error') {
-        serverError.value = msg.message
-        serverHint.value = msg.hint || null
-      } else if (msg.type === 'state') {
-        serverError.value = null
-        serverHint.value = null
-        docker.value = msg.docker ?? null
-        server.value = msg.server
-        // ?? []: an older backend sent null for an empty list, which blanked
-        // the page (datasets on a TrueNAS without quotas).
-        pools.value = msg.pools ?? []
-        datasets.value = msg.datasets ?? []
-        containers.value = msg.containers ?? []
-        vms.value = msg.vms ?? []
-        disks.value = msg.disks ?? []
-        alerts.value = msg.alerts ?? []
-        replications.value = msg.replications ?? []
-        services.value = msg.services ?? []
-        shares.value = msg.shares ?? []
-        protection.value = msg.protection ?? []
-        updatedAt.value = msg.updated_at ?? null
-        staleSources.value = msg.stale_sources ?? []
-      }
-    }
+    socket.onmessage = (event) => apply(JSON.parse(event.data) as StateMessage | ErrorMessage)
 
     socket.onclose = () => {
       connected.value = false
@@ -366,8 +378,11 @@ export function usePoolSocket() {
     }
   }
 
-  onMounted(connect)
-  onBeforeUnmount(() => socket?.close())
+  onMounted(import.meta.env.VITE_DEMO ? startDemo : connect)
+  onBeforeUnmount(() => {
+    socket?.close()
+    clearInterval(demoTimer)
+  })
 
   return {
     server,

@@ -2,6 +2,8 @@
 
 A fast, glanceable, real-time monitoring dashboard and telemetry exporter for **TrueNAS SCALE** homelabs.
 
+**[Live demo](https://ahmd-soliman.github.io/naswarden/)** with made-up data, no install needed.
+
 **NasWarden** was built to fill a critical gap: standard monitoring tools (`df`, `node-exporter`) only track per-*mountpoint* disk usage and are completely blind to **ZFS dataset-level quota and refquota limits**. On TrueNAS systems where app data, backups, and user home directories are capped using dataset properties, exhaustion happens silently without mountpoint-level alerts.
 
 NasWarden monitors dataset quota utilization in real time, and expands into a unified, single-page operational board covering the entire host:
@@ -13,7 +15,7 @@ NasWarden monitors dataset quota utilization in real time, and expands into a un
 
 ## Screenshots
 
-Demo data, not a real system: a made-up TrueNAS with catalog apps ([`web/scripts/demo-state.mjs`](web/scripts/demo-state.mjs)). To take them again, run `npm run screenshots` in `web/` (once before: `npx playwright install --only-shell chromium`).
+Demo data, not a real system: a made-up TrueNAS with catalog apps ([`web/scripts/demo-state.mjs`](web/scripts/demo-state.mjs)). The live demo runs the same data in the browser (`npm run build:demo` builds it, `npm run demo` serves it locally). To take them again, run `npm run screenshots` in `web/` (once before: `npx playwright install --only-shell chromium`).
 
 ![Overview: server, pools, disks and dataset quotas](docs/screenshots/screenshot-overview.png)
 
