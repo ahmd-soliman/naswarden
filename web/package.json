@@ -10,6 +10,7 @@
     "test": "vitest run",
     "lint": "eslint src",
     "screenshots": "node scripts/screenshots.mjs",
+    "build:demo": "vue-tsc -b && VITE_DEMO=1 vite build",
     "demo": "node scripts/demo.mjs"
   },
   "dependencies": {

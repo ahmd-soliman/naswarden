@@ -2,6 +2,7 @@
 /naswarden-test
 *.log
 node_modules/
+web/dist-demo/
 .env
 
 # internal/web/dist (the built frontend go:embed serves) is intentionally

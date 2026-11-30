@@ -17,7 +17,7 @@ const current = computed(() => props.candidates.find((c) => !failed.has(c)))
 const url = computed(() => {
   const slug = current.value
   if (!slug) return ''
-  return slug === 'naswarden' ? '/favicon.svg' : `${ICON_BASE}${encodeURIComponent(slug)}.svg`
+  return slug === 'naswarden' ? `${import.meta.env.BASE_URL}favicon.svg` : `${ICON_BASE}${encodeURIComponent(slug)}.svg`
 })
 </script>
 
