@@ -11,7 +11,7 @@ A fast, glanceable, real-time monitoring dashboard and telemetry exporter for **
 One page, updated live, read-only. What it shows:
 
 - **Server**: TrueNAS version (with an update badge and how many catalog apps have an update), uptime, network throughput, system load as % of CPU capacity (1/5/15 min), CPU, temperature, memory with the ZFS cache split out, the status of services such as SMB and NFS and TrueNAS alerts.
-- **Pools**: health, usable capacity, vdev layout, disk errors, scrub progress and the latest replication result.
+- **Pools**: health, usable capacity, pool layout (mirrors, RAIDZ groups), disk errors, scrub progress and the latest replication result.
 - **Disks**: model, size, temperature with its 7-day range, read/write rate and ZFS errors.
 - **Datasets** with a quota or refquota: use against the limit, and the space held by snapshots.
 - **Data protection**: periodic snapshot, Cloud Sync, Rsync and TrueCloud backup tasks, with the last run and any that failed or are overdue.
