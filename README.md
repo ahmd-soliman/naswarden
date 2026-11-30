@@ -4,14 +4,21 @@ A fast, glanceable, real-time monitoring dashboard and telemetry exporter for **
 
 **[Live demo](https://ahmd-soliman.github.io/naswarden/)** with made-up data, no install needed.
 
-**NasWarden** was built to fill a critical gap: standard monitoring tools (`df`, `node-exporter`) only track per-*mountpoint* disk usage and are completely blind to **ZFS dataset-level quota and refquota limits**. On TrueNAS systems where app data, backups, and user home directories are capped using dataset properties, exhaustion happens silently without mountpoint-level alerts.
+> **AI disclosure:** NasWarden is developed with AI assistance. I decide the design, review every change, and run it on my own TrueNAS. CI runs tests and lint on each PR.
 
-NasWarden monitors dataset quota utilization in real time, and expands into a unified, single-page operational board covering the entire host:
-- **ZFS Dataset Quotas & Storage Pools**
-- **Hardware Telemetry & Host Pressure**
-- **Docker Compose Stacks & Container Health**
-- **Virtual Machines & Containers (TrueNAS Native KVM + Incus KVM/LXC)**
-- **Prometheus Metrics & PromQL Linear Exhaustion Forecasting**
+**NasWarden** started as one page that answers "is my NAS okay?" without clicking through a dozen TrueNAS screens.
+
+One page, updated live, read-only. What it shows:
+
+- **Server**: TrueNAS version (with an update badge and how many catalog apps have an update), uptime, network throughput, system load as % of CPU capacity (1/5/15 min), CPU, temperature, memory with the ZFS cache split out, the status of services such as SMB and NFS and TrueNAS alerts.
+- **Pools**: health, usable capacity, pool layout (mirrors, RAIDZ groups), disk errors, scrub progress and the latest replication result.
+- **Disks**: model, size, temperature with its 7-day range, read/write rate and ZFS errors.
+- **Datasets** with a quota or refquota: use against the limit, and the space held by snapshots.
+- **Data protection**: periodic snapshot, Cloud Sync, Rsync and TrueCloud backup tasks, with the last run and any that failed or are overdue.
+- **VMs**: TrueNAS native VMs, and Incus virtual machines and containers ([needs a client certificate](#3-incus-optional)).
+- **Stacks** ([needs Docker access](#2-docker-stacks-and-containers-optional)): Docker Compose projects, which covers TrueNAS catalog apps and your own custom stacks. Each shows running/total containers, CPU and memory.
+- **Containers** ([needs Docker access](#2-docker-stacks-and-containers-optional)): every container with its state, CPU, memory, ports and mounts.
+- **Prometheus**: a `/metrics` endpoint and [alert rules](#prometheus-metrics--promql-alerts).
 
 ## Screenshots
 
