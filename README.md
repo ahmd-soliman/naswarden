@@ -8,12 +8,17 @@ A fast, glanceable, real-time monitoring dashboard and telemetry exporter for **
 
 **NasWarden** started as one page that answers "is my NAS okay?" without clicking through a dozen TrueNAS screens.
 
-NasWarden monitors dataset quota utilization in real time, and expands into a unified, single-page operational board covering the entire host:
-- **ZFS Dataset Quotas & Storage Pools**
-- **Hardware Telemetry & Host Pressure**
-- **Docker Compose Stacks & Container Health**
-- **Virtual Machines & Containers (TrueNAS Native KVM + Incus KVM/LXC)**
-- **Prometheus Metrics & PromQL Linear Exhaustion Forecasting**
+One page, updated live, read-only. What it shows:
+
+- **Server**: TrueNAS version (with an update badge), uptime, network throughput, system load (1/5/15 min), CPU, temperature, memory with the ZFS cache split out, the status of services such as SMB and NFS and TrueNAS alerts.
+- **Pools**: health, usable capacity, vdev layout, disk errors, scrub progress and the latest replication result.
+- **Disks**: model, size, temperature with its 7-day range, read/write rate and ZFS errors.
+- **Datasets** with a quota or refquota: use against the limit, and the space held by snapshots.
+- **Data protection**: periodic snapshot, Cloud Sync, Rsync and TrueCloud backup tasks, with the last run and any that failed or are overdue.
+- **VMs**: TrueNAS native VMs and Incus virtual machines and containers.
+- **Stacks**: Docker Compose projects, which covers TrueNAS catalog apps (with how many have an update) and your own custom stacks. Each shows running/total containers, CPU and memory.
+- **Containers**: every container with its state, CPU, memory, ports and mounts.
+- **Prometheus**: a `/metrics` endpoint and alert rules.
 
 ## Screenshots
 
