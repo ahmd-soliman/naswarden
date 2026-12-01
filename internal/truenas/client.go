@@ -44,6 +44,9 @@ type Client struct {
 
 	mu      sync.Mutex // guards pending
 	pending map[string]pendingCall
+
+	subsMu sync.Mutex // guards subs
+	subs   map[string]func(json.RawMessage)
 }
 
 type pendingCall struct {
@@ -63,6 +66,12 @@ type ddpMessage struct {
 	ID      string          `json:"id,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
 	Error   *ddpError       `json:"error,omitempty"`
+
+	// Subscriptions: {"msg": "sub", "name": ...} out, then
+	// {"msg": "added"|"changed", "collection": ..., "fields": ...} in.
+	Name       string          `json:"name,omitempty"`
+	Collection string          `json:"collection,omitempty"`
+	Fields     json.RawMessage `json:"fields,omitempty"`
 }
 
 // ddpError is the middleware's error object. On the wire "error" is the
@@ -129,6 +138,7 @@ func NewClient(host, apiKey string, useTLS, insecureTLS bool) *Client {
 	return &Client{
 		host: host, apiKey: apiKey, useTLS: useTLS, insecureTLS: insecureTLS,
 		pending: make(map[string]pendingCall),
+		subs:    make(map[string]func(json.RawMessage)),
 	}
 }
 
@@ -188,7 +198,48 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 		conn.Close()
 		return nil, fmt.Errorf("authenticate: %w", ErrKeyRejected)
 	}
+	// Every connection starts with no subscriptions, so a redial renews them.
+	c.subsMu.Lock()
+	names := make([]string, 0, len(c.subs))
+	for name := range c.subs {
+		names = append(names, name)
+	}
+	c.subsMu.Unlock()
+	for _, name := range names {
+		if err := c.sendSub(conn, name); err != nil {
+			conn.Close()
+			return nil, err
+		}
+	}
 	return conn, nil
+}
+
+// Subscribe asks the middleware to stream the named event collection (for
+// example "virt.instance.metrics") and calls fn with the fields of every
+// "added" or "changed" message, from the read loop: fn must not block. It
+// lasts for the life of the client: the subscription is sent again on every
+// reconnect, and on the next connection if there is none yet.
+func (c *Client) Subscribe(name string, fn func(fields json.RawMessage)) {
+	c.subsMu.Lock()
+	c.subs[name] = fn
+	c.subsMu.Unlock()
+
+	c.connMu.Lock()
+	conn := c.conn
+	c.connMu.Unlock()
+	if conn != nil {
+		if err := c.sendSub(conn, name); err != nil {
+			c.drop(conn) // the redial subscribes again
+		}
+	}
+}
+
+func (c *Client) sendSub(conn *websocket.Conn, name string) error {
+	id := fmt.Sprintf("sub-%d", c.nextID.Add(1))
+	if err := c.write(conn, ddpMessage{Msg: "sub", ID: id, Name: name}); err != nil {
+		return fmt.Errorf("subscribe %s: %w", name, err)
+	}
+	return nil
 }
 
 // Call invokes a method and waits for its response, correlated by ID. It
@@ -285,6 +336,13 @@ func (c *Client) readLoop(conn *websocket.Conn, connected chan struct{}) {
 				case p.ch <- msg:
 				default:
 				}
+			}
+		case "added", "changed":
+			c.subsMu.Lock()
+			fn := c.subs[msg.Collection]
+			c.subsMu.Unlock()
+			if fn != nil {
+				fn(msg.Fields)
 			}
 		}
 	}

@@ -51,3 +51,8 @@ export const tempPercent = (c: number, lo = 20, hi = 100) => Math.max(0, Math.mi
 
 // Status tone for a usage percentage (memory, disk, CPU).
 export const usageTone = (p: number): 'green' | 'yellow' | 'red' => (p >= 90 ? 'red' : p >= 70 ? 'yellow' : 'green')
+
+// Tooltip for CPU and memory of a running instance whose source reports no
+// usage (Incus VMs read through the TrueNAS API).
+export const USAGE_UNREPORTED_TITLE =
+  'Not reported by the TrueNAS API for Incus VMs. Set INCUS_URL and a client certificate to read it from Incus directly.'

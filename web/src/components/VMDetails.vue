@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { VM } from '../composables/usePoolSocket'
+import { USAGE_UNREPORTED_TITLE } from '../composables/format'
 
 const props = defineProps<{ vm: VM }>()
 
-function formatStartedAt(iso?: string): string {
-  // TrueNAS doesn't report a start time, so a running VM can lack one.
-  if (!iso) return props.vm.status.toLowerCase() === 'running' ? 'Unknown' : 'Not running'
+// A running instance can lack a start time: TrueNAS native VMs and Incus
+// instances read through the TrueNAS API do not report one.
+function formatStartedAt(iso: string | undefined, running: boolean): string {
+  if (!running) return 'Not running'
+  if (!iso) return 'N/A'
   return new Date(iso).toLocaleString()
 }
 
@@ -92,7 +95,7 @@ const filteredConfig = computed(() => {
         Port {{ vm.display_port }}<template v-if="vm.web_port"> (Web: :{{ vm.web_port }})</template>
       </span>
     </div>
-    <div class="drawer__kv"><span>Started</span><span>{{ formatStartedAt(vm.started_at) }}</span></div>
+    <div class="drawer__kv"><span>Start time</span><span>{{ formatStartedAt(vm.started_at, isRunning) }}</span></div>
     <div class="drawer__kv"><span>Auto-start on boot</span><span>{{ vm.auto_start ? 'Yes' : 'No' }}</span></div>
   </div>
 
@@ -104,11 +107,13 @@ const filteredConfig = computed(() => {
     </div>
     <div v-if="isRunning" class="drawer__kv">
       <span>Live CPU Usage</span>
-      <span>{{ vm.cpu_percent.toFixed(1) }}%</span>
+      <span v-if="vm.usage_unreported" :title="USAGE_UNREPORTED_TITLE">N/A</span>
+      <span v-else>{{ vm.cpu_percent.toFixed(1) }}%</span>
     </div>
     <div class="drawer__kv">
       <span>Memory</span>
-      <span v-if="isRunning">{{ formatBytes(vm.mem_used) }} / {{ formatBytes(vm.mem_total) }}</span>
+      <span v-if="isRunning && vm.usage_unreported" :title="USAGE_UNREPORTED_TITLE">N/A / {{ formatBytes(vm.mem_total) }}</span>
+      <span v-else-if="isRunning">{{ formatBytes(vm.mem_used) }} / {{ formatBytes(vm.mem_total) }}</span>
       <span v-else>{{ formatBytes(vm.mem_total) }} allocated</span>
     </div>
     <div v-if="vm.disk_total > 0" class="drawer__kv">

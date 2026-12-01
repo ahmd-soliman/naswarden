@@ -128,6 +128,16 @@ describe('usePoolSocket', () => {
     expect(docker.value).toBeNull()
   })
 
+  it('keeps how Incus is read from the state message', () => {
+    const { incusVia } = usePoolSocket()
+    last().onopen?.()
+    last().send(state({ incus_via: 'truenas-api' }))
+    expect(incusVia.value).toBe('truenas-api')
+    // An older backend sends nothing: no footer note.
+    last().send(state())
+    expect(incusVia.value).toBeNull()
+  })
+
   it('shows the hint with the error, and clears both on the next state', () => {
     const { serverError, serverHint } = usePoolSocket()
     last().onopen?.()

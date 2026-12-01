@@ -81,9 +81,12 @@ func main() {
 	}
 	dockerStat := newDockerStatus(dockerVar, dockerHost, err)
 
-	// Incus VM & container monitoring is optional -- naswarden runs fine
-	// without it if INCUS_URL or credentials aren't set.
-	var incusClient *incus.Client
+	// Incus VMs and containers: through the TrueNAS middleware with the
+	// read-only API key by default, or straight from the Incus API when
+	// INCUS_URL and a client certificate are set (that also gives VM and disk
+	// usage, but an Incus 6.0 certificate cannot be made read-only).
+	var incusSource instanceSource
+	incusVia := "incus-api"
 	incusURL := os.Getenv("INCUS_URL")
 	incusCert := os.Getenv("INCUS_CLIENT_CERT")
 	if incusCert == "" {
@@ -97,14 +100,19 @@ func main() {
 		if err != nil {
 			slog.Warn("failed to initialize Incus client", "err", err)
 		} else {
-			incusClient = c
+			incusSource = c
 			slog.Info("incus instance monitoring enabled", "url", incusURL)
 		}
+	}
+	if incusSource == nil {
+		incusSource = truenas.NewVirtSource(client)
+		incusVia = "truenas-api"
+		slog.Info("incus instances read through the TrueNAS API")
 	}
 
 	hub := ws.NewHub()
 	health := newHealth(refreshInterval * 3)
-	cache := &lastGood{docker: dockerStat}
+	cache := &lastGood{docker: dockerStat, incusVia: incusVia}
 	diskRates := truenas.NewDiskRates()
 	updates := truenas.NewUpdateChecker(client)
 
@@ -115,7 +123,7 @@ func main() {
 		ticker := time.NewTicker(refreshInterval)
 		defer ticker.Stop()
 		for {
-			refresh(client, dockerClient, incusClient, hub, cache, health, diskRates, updates)
+			refresh(client, dockerClient, incusSource, hub, cache, health, diskRates, updates)
 			<-ticker.C
 		}
 	}()
@@ -153,7 +161,7 @@ func main() {
 // renders a consistent snapshot, not pools, datasets, and instances from
 // different refresh moments), and separately fed into the Prometheus
 // gauges for /metrics.
-func refresh(client *truenas.Client, dockerClient *docker.Client, incusClient *incus.Client, hub *ws.Hub, cache *lastGood, health *healthState, diskRates *truenas.DiskRates, updates *truenas.UpdateChecker) {
+func refresh(client *truenas.Client, dockerClient *docker.Client, incusSource instanceSource, hub *ws.Hub, cache *lastGood, health *healthState, diskRates *truenas.DiskRates, updates *truenas.UpdateChecker) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -221,8 +229,8 @@ func refresh(client *truenas.Client, dockerClient *docker.Client, incusClient *i
 	}
 
 	incusInstances := cache.incus
-	if incusClient != nil {
-		if fresh, err := incusClient.ListInstances(ctx); err != nil {
+	if incusSource != nil {
+		if fresh, err := incusSource.ListInstances(ctx); err != nil {
 			slog.Error("failed to refresh incus instances", "err", err)
 			stale = append(stale, "incus")
 		} else {
@@ -352,7 +360,10 @@ func refresh(client *truenas.Client, dockerClient *docker.Client, incusClient *i
 		"stale_sources": append([]string{}, stale...),
 		// Whether Docker is available and how (or why not), for the footer
 		// note and the "Docker not connected" card.
-		"docker":       cache.docker,
+		"docker": cache.docker,
+		// How Incus instances are read, for the footer note: "truenas-api"
+		// (read-only, no VM usage) or "incus-api" (a client certificate).
+		"incus_via":    cache.incusVia,
 		"server":       server,
 		"pools":        pools,
 		"datasets":     datasets,
@@ -376,6 +387,12 @@ func refresh(client *truenas.Client, dockerClient *docker.Client, incusClient *i
 
 // lastGood holds the previous successful result of each optional source.
 // Only the refresh goroutine touches it.
+// instanceSource lists Incus instances: the Incus API (incus.Client) or the
+// TrueNAS middleware (truenas.VirtSource).
+type instanceSource interface {
+	ListInstances(ctx context.Context) ([]vm.Instance, error)
+}
+
 type lastGood struct {
 	containers   []docker.Container
 	truenasVMs   []vm.Instance
@@ -387,6 +404,7 @@ type lastGood struct {
 	shares       []truenas.Share
 	protection   map[string][]truenas.ProtectionTask // by task kind
 	docker       dockerStatus                        // fixed at startup; sent with every state
+	incusVia     string                              // "truenas-api" or "incus-api", fixed at startup
 }
 
 // protectionSources pairs each task kind with its stale source name.

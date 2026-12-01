@@ -1,6 +1,10 @@
 package vm
 
-import "sort"
+import (
+	"sort"
+	"strconv"
+	"strings"
+)
 
 // Instance is a virtual machine or container managed by Incus or TrueNAS.
 type Instance struct {
@@ -29,6 +33,10 @@ type Instance struct {
 	DisplayPort int               `json:"display_port,omitempty"` // SPICE/VNC native port (e.g. 5901)
 	WebPort     int               `json:"web_port,omitempty"`     // SPICE/VNC web port (e.g. 5902)
 	Passthrough []string          `json:"passthrough,omitempty"`  // PCI passthrough devices (e.g. ["NVIDIA GeForce GTX 1050 Ti"])
+	// UsageUnreported: running, but the source reports no CPU or memory
+	// usage (Incus VMs through the TrueNAS API), so CPUPercent and MemUsed
+	// are unknown, not zero.
+	UsageUnreported bool `json:"usage_unreported,omitempty"`
 }
 
 // Sort orders instances the way every view wants them: KVM VMs before LXC
@@ -44,4 +52,30 @@ func Sort(instances []Instance) {
 		}
 		return a.Name < b.Name
 	})
+}
+
+// ParseCPUCores reads an Incus CPU limit ("4", "0-3", "0,2,4") as a vCPU
+// count, or 0 when unset or unparsable.
+func ParseCPUCores(val string) int {
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return 0
+	}
+	if n, err := strconv.Atoi(val); err == nil {
+		return n
+	}
+	if strings.Contains(val, "-") {
+		parts := strings.SplitN(val, "-", 2)
+		if len(parts) == 2 {
+			start, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
+			end, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
+			if err1 == nil && err2 == nil && end >= start {
+				return end - start + 1
+			}
+		}
+	}
+	if strings.Contains(val, ",") {
+		return len(strings.Split(val, ","))
+	}
+	return 0
 }

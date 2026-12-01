@@ -66,6 +66,7 @@ const {
   serverError,
   serverHint,
   docker,
+  incusVia,
 } = usePoolSocket()
 
 // Data freshness. The backend refreshes every 60s; if it stops getting data
@@ -144,6 +145,22 @@ const DOCKER_NOTES = {
 } as const
 const dockerNote = computed(() =>
   docker.value?.state === 'on' && docker.value.access ? DOCKER_NOTES[docker.value.access] : null,
+)
+const INCUS_NOTES = {
+  'truenas-api': {
+    text: 'TrueNAS API',
+    title:
+      'Read through the TrueNAS API with the read-only key. It reports no CPU or memory usage for Incus VMs and no ' +
+      'disk usage. The Incus API (INCUS_URL and a client certificate) reports them, but that certificate is not read-only.',
+  },
+  'incus-api': {
+    text: 'Incus API',
+    title: 'Read from the Incus API with a client certificate (INCUS_URL). On Incus 6.0 that certificate is not read-only.',
+  },
+} as const
+// Only when there are Incus instances: a NAS without Incus needs no note.
+const incusNote = computed(() =>
+  incusVia.value && vms.value.some((v) => v.manager === 'incus') ? INCUS_NOTES[incusVia.value] : null,
 )
 const showDockerSetup = computed(
   () => !!docker.value && docker.value.state !== 'on' && !hasStacks.value && !hasContainers.value,
@@ -871,6 +888,7 @@ class="rail__item rail__item--pool" :class="railClass('pools')" :aria-current="a
     <footer v-if="build" class="app__footer">
       <span :title="versionDetail(build)">NasWarden {{ versionLabel(build.version) }}</span>
       <span v-if="dockerNote" class="app__footer-docker" :title="dockerNote.title">&middot; Docker: {{ dockerNote.text }}</span>
+      <span v-if="incusNote" class="app__footer-docker" :title="incusNote.title">&middot; Incus: {{ incusNote.text }}</span>
     </footer>
 
     <DetailDrawer

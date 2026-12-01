@@ -15,7 +15,7 @@ One page, updated live, read-only. What it shows:
 - **Disks**: model, size, temperature with its 7-day range, read/write rate and ZFS errors.
 - **Datasets** with a quota or refquota: use against the limit, and the space held by snapshots.
 - **Data protection**: periodic snapshot, Cloud Sync, Rsync and TrueCloud backup tasks, with the last run and any that failed or are overdue.
-- **VMs**: TrueNAS native VMs, and Incus virtual machines and containers ([needs a client certificate](#3-incus-optional)).
+- **VMs**: TrueNAS native VMs, and Incus virtual machines and containers (with the same read-only API key; [details](#3-incus-optional)).
 - **Stacks** ([needs Docker access](#2-docker-stacks-and-containers-optional)): Docker Compose projects, which covers TrueNAS catalog apps and your own custom stacks. Each shows running/total containers, CPU and memory.
 - **Containers** ([needs Docker access](#2-docker-stacks-and-containers-optional)): every container with its state, CPU, memory, ports and mounts.
 - **Prometheus**: a `/metrics` endpoint and [alert rules](#prometheus-metrics--promql-alerts).
@@ -67,7 +67,7 @@ Light theme (follows the system by default; the switch in the top bar picks Syst
 
 ### 4. Unified Virtual Machines & Containers (KVM + LXC)
 - **TrueNAS Native VMs**: Connects to TrueNAS middleware to monitor native KVM VMs (e.g. Windows VMs with PCI passthrough). Discovers guest OS, CPU socket/core topology, ZFS zvol backing storage, SPICE display/web ports, and hardware passthrough devices (e.g. NVIDIA GeForce GPUs).
-- **Incus (LXD) Integration**: Connects via mTLS to monitor Incus virtual machines and system containers. Reports vCPU counts, memory limits, guest IP addresses, network bridges, and boot autostart.
+- **Incus (LXD) Integration**: Lists Incus virtual machines and system containers through the TrueNAS API, with live CPU and memory for containers. Reports vCPU counts, memory limits, guest IP addresses, and boot autostart. Optionally reads the Incus API directly instead, for VM and disk usage.
 - **4-Tier Icon Pipeline**: Automatically resolves icons from user overrides (`user.icon` / `naswarden.icon`), workload names (`k8s-*`, `gitlab-*`, `openstack`), guest OS (`windows`, `ubuntu`, `debian`, `arch`, `alpine`), or platform fallbacks.
 
 ### 5. Glanceable UI & Accessibility
@@ -87,7 +87,7 @@ NasWarden has a web app manifest, so a phone or desktop browser can add it to th
 **NasWarden** is strictly a read-only telemetry dashboard. It never changes the host, starts or stops containers, or alters datasets. What it could do if it were compromised depends on the access you give it:
 - **TrueNAS API**: Connects over WebSocket (`wss://`) with an API key and sends only read queries (`pool.query`, `pool.dataset.query`, `disk.details`, `vm.query`, `alert.list`, `system.info` and similar). What the key itself may do is up to you: see [Security notes](#security-notes).
 - **Docker Isolation**: NasWarden only sends GET requests to Docker. The recommended setup puts a read-only [`tecnativa/docker-socket-proxy`](https://github.com/Tecnativa/docker-socket-proxy) in between, scoped strictly to `CONTAINERS=1`, so all mutating POST, PUT, and DELETE calls are also blocked at the proxy. Mounting the socket into NasWarden directly also works, but then nothing but NasWarden's own code keeps it read-only.
-- **Incus API**: Communicates via mTLS REST API (`GET /1.0/instances?recursion=2`).
+- **Incus**: By default through the TrueNAS API (`virt.instance.query` and the `virt.instance.metrics` event stream). With `INCUS_URL` set, the Incus mTLS REST API instead (`GET /1.0/instances?recursion=2`).
 
 ---
 
@@ -99,7 +99,8 @@ NasWarden needs one credential (a TrueNAS API key) and can use two optional ones
 |---|---|---|
 | TrueNAS API (required) | An API key of a user with the **Readonly Admin** role | Yes |
 | Docker stacks and containers (optional) | The read-only socket proxy, or the Docker socket; no key | With the proxy: listing and inspecting only. With the socket: no |
-| Incus VMs and containers (optional) | A client certificate trusted by Incus | No: with Incus 6.0 a certificate is not read-only (see below) |
+| Incus VMs and containers | Nothing more: the TrueNAS API key above | Yes |
+| Incus usage for VMs and disks (optional) | A client certificate trusted by Incus | No: with Incus 6.0 a certificate is not read-only (see below) |
 
 ### 1. TrueNAS API key (required)
 
@@ -124,6 +125,10 @@ Give NasWarden access to the Docker API in one of two ways. No key is involved e
   2. **Storage → Additional Storage → Add:** type **Host Path**, host path `/var/run/docker.sock`, mount path `/var/run/docker.sock`, **Read Only** on.
 
 ### 3. Incus (optional)
+
+**Nothing to set up for most people.** NasWarden lists Incus instances (the TrueNAS **Instances** page) through the TrueNAS API, with the Readonly Admin key from step 1 (its role includes `VIRT_INSTANCE_READ`). Containers show live CPU and memory. On TrueNAS 25.10 the API reports no usage for Incus VMs and no disk usage for any instance: those show their status and limits only.
+
+For VM and disk usage too, NasWarden can read the Incus API directly instead. That needs a client certificate, which on Incus 6.0 has full control of Incus (see the warning below). Only then follow these steps.
 
 Incus is only reachable with a client certificate, and TrueNAS's web interface has no page for Incus client certificates or for the Incus network listener, so this step is done from a shell on the TrueNAS host (as an administrator).
 
@@ -150,7 +155,7 @@ NasWarden only sends `GET /1.0/instances?recursion=2`, but with Incus 6.0 a trus
 - **DNS rebinding (opt-in protection).** A web page on the internet can try to reach a dashboard on your LAN by pointing its own domain at your NAS's address. Set `NASWARDEN_ALLOWED_HOSTS` to the host names you use (for example `naswarden.home.example`) and NasWarden refuses, with `421 Misdirected Request`, any request for another name, except IP addresses, `localhost` and single-word names like `nas`. It is off by default so upgrading never locks you out; while it is unset, NasWarden logs each unknown host name once. Without a login this is the only protection against it.
 - **The dashboard has no login.** Anyone who can reach the port sees your pools, disks and containers. Keep it on your LAN, or put it behind an authenticating reverse proxy or access gateway. Do not expose it to the internet as is.
 - **Docker access is limited, not zero.** The socket proxy only allows listing and inspecting containers. An inspect response includes each container's environment variables; NasWarden does not read or show them, but the proxy would return them to a compromised NasWarden. With the socket mounted directly (no proxy), nothing limits that access at all. If you do not want Docker in the dashboard, set neither variable and do not mount the socket into NasWarden.
-- **Incus certificates are not read-only** (Incus 6.0). See [Setup](#3-incus-optional).
+- **Incus certificates are not read-only** (Incus 6.0). You only need one for VM and disk usage; without it, NasWarden reads Incus through the read-only TrueNAS key. See [Setup](#3-incus-optional).
 - **Certificates.** `TRUENAS_INSECURE_TLS=true` skips certificate checks, which is common with TrueNAS's self-signed certificate on a trusted LAN. With a certificate your clients trust, leave it off.
 
 ---
@@ -247,7 +252,7 @@ All configuration is provided via environment variables:
 | `TRUENAS_INSECURE_TLS` | No | `false` | Set `true` to skip certificate validation (e.g. self-signed TrueNAS certs) |
 | `DOCKER_PROXY_URL` | No | — | Read-only Docker socket proxy for stacks and containers, e.g. `http://docker-proxy:2375`. Proxies only (`http://`, `https://`, `tcp://`); for the socket use `DOCKER_HOST`. Takes precedence over `DOCKER_HOST` |
 | `DOCKER_HOST` | No | `unix:///var/run/docker.sock` if a socket is mounted there | Docker API in Docker's own form: a socket mounted elsewhere, `unix:///<path>`, or a proxy, `tcp://docker-proxy:2375`. Ignored when `DOCKER_PROXY_URL` is set |
-| `INCUS_URL` | No | — | Incus server API URL, e.g. `https://truenas.local:8444` |
+| `INCUS_URL` | No | — | Incus server API URL, e.g. `https://truenas.local:8444`. Unset: Incus is read through the TrueNAS API |
 | `INCUS_CLIENT_CERT` | No | — | Incus client certificate (PEM string, base64, or file path) |
 | `INCUS_CLIENT_KEY` | No | — | Incus client private key (PEM string, base64, or file path) |
 | `INCUS_INSECURE_TLS` | No | `true` | Set `false` to enforce Incus server TLS certificate validation |
