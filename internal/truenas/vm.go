@@ -390,7 +390,7 @@ var arpPath = "/proc/net/arp"
 // with this process and have talked to it lately, so a missing MAC means
 // "unknown", not "none".
 func readARP(path string) map[string][]string {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // path is the fixed kernel ARP table (or a test fixture)
 	if err != nil {
 		return nil
 	}
