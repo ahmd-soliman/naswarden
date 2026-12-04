@@ -298,6 +298,10 @@ services:
       retries: 3
 ```
 
+### Guest IPs for TrueNAS VMs
+
+TrueNAS does not report a TrueNAS VM's address, so NasWarden looks the VM's MAC up in the ARP table (`/proc/net/arp`). That table only lists machines on the same LAN that have talked to the host recently. In a normal bridge-networked container it is the container's own table and usually has no entry for the VM, so the IPv4 field stays empty. To get it, run NasWarden on the host's network: use `network_mode: host` (drop `ports:`; it then listens on the host's port 8080), or in the TrueNAS app set **Host Network**. Incus VMs are unaffected and report their address through the guest agent.
+
 ### Resilience
 
 - **Reconnects on its own** if the TrueNAS websocket drops (reboot, network blip); no container restart needed.

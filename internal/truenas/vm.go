@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/ahmd-soliman/naswarden/internal/vm"
@@ -109,8 +111,11 @@ func ListVMs(ctx context.Context, c *Client) ([]vm.Instance, error) {
 		}
 	}
 
+	arp := readARP(arpPath)
+
 	instances := make([]vm.Instance, 0, len(rawVMs))
 	for _, raw := range rawVMs {
+		var macs []string
 		inst := vm.Instance{
 			Name:        raw.Name,
 			Type:        "virtual-machine",
@@ -184,8 +189,11 @@ func ListVMs(ctx context.Context, c *Client) ([]vm.Instance, error) {
 					}
 				}
 			case "NIC":
-				if mac, ok := dev.Attributes["mac"].(string); ok && mac != "" && inst.MAC == "" {
-					inst.MAC = mac
+				if mac, ok := dev.Attributes["mac"].(string); ok && mac != "" {
+					macs = append(macs, mac)
+					if inst.MAC == "" {
+						inst.MAC = mac
+					}
 				}
 				if attach, ok := dev.Attributes["nic_attach"].(string); ok && attach != "" && inst.Bridge == "" {
 					inst.Bridge = attach
@@ -214,6 +222,17 @@ func ListVMs(ctx context.Context, c *Client) ([]vm.Instance, error) {
 						label = resolved
 					}
 					inst.Passthrough = append(inst.Passthrough, label)
+				}
+			}
+		}
+
+		// TrueNAS reports no guest address, so look the MAC up in the ARP table.
+		if inst.StatusCode == 103 {
+			for _, mac := range macs {
+				for _, ip := range arp[strings.ToLower(mac)] {
+					if !slices.Contains(inst.IPv4, ip) {
+						inst.IPv4 = append(inst.IPv4, ip)
+					}
 				}
 			}
 		}
@@ -361,4 +380,31 @@ func titleCase(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// arpPath is the kernel neighbour table; a variable so tests can point elsewhere.
+var arpPath = "/proc/net/arp"
+
+// readARP maps each lower-cased MAC in the neighbour table at path to its
+// IPv4 addresses, without duplicates. It only sees guests that share a LAN
+// with this process and have talked to it lately, so a missing MAC means
+// "unknown", not "none".
+func readARP(path string) map[string][]string {
+	data, err := os.ReadFile(path) //nolint:gosec // path is the fixed kernel ARP table (or a test fixture)
+	if err != nil {
+		return nil
+	}
+	table := map[string][]string{}
+	for i, line := range strings.Split(string(data), "\n") {
+		f := strings.Fields(line)
+		// IP address, HW type, Flags, HW address, Mask, Device
+		if i == 0 || len(f) < 4 || f[2] == "0x0" {
+			continue
+		}
+		mac := strings.ToLower(f[3])
+		if !slices.Contains(table[mac], f[0]) {
+			table[mac] = append(table[mac], f[0])
+		}
+	}
+	return table
 }
