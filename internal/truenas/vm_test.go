@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -322,5 +323,24 @@ func TestLiveTrueNASVMs(t *testing.T) {
 	for _, v := range vms {
 		t.Logf("VM: name=%s manager=%s status=%s os=%s cores=%d ram=%d diskPool=%s diskUsed=%d diskTotal=%d pci=%v display=%d/%d mac=%s bridge=%s",
 			v.Name, v.Manager, v.Status, v.OS, v.CPUCores, v.MemTotal, v.DiskPool, v.DiskUsed, v.DiskTotal, v.Passthrough, v.DisplayPort, v.WebPort, v.MAC, v.Bridge)
+	}
+}
+
+func TestReadARP(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "arp")
+	body := "IP address       HW type     Flags       HW address            Mask     Device\n" +
+		"192.168.1.50     0x1         0x2         52:54:00:AB:CD:EF     *        br0\n" +
+		"192.168.1.50     0x1         0x2         52:54:00:AB:CD:EF     *        eth0\n" +
+		"192.168.1.60     0x1         0x2         52:54:00:AB:CD:EF     *        br0\n" +
+		"192.168.1.51     0x1         0x0         52:54:00:11:22:33     *        br0\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := readARP(path)
+	if g := got["52:54:00:ab:cd:ef"]; len(g) != 2 || g[0] != "192.168.1.50" || g[1] != "192.168.1.60" {
+		t.Errorf("got %v; want deduped [192.168.1.50 192.168.1.60]", g)
+	}
+	if _, ok := got["52:54:00:11:22:33"]; ok {
+		t.Errorf("incomplete entry returned: %v", got)
 	}
 }

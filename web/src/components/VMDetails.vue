@@ -5,7 +5,8 @@ import type { VM } from '../composables/usePoolSocket'
 const props = defineProps<{ vm: VM }>()
 
 function formatStartedAt(iso?: string): string {
-  if (!iso) return 'Not running'
+  // TrueNAS doesn't report a start time, so a running VM can lack one.
+  if (!iso) return props.vm.status.toLowerCase() === 'running' ? 'Unknown' : 'Not running'
   return new Date(iso).toLocaleString()
 }
 
