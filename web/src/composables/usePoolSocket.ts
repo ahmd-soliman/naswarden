@@ -179,7 +179,14 @@ export interface VM {
   display_port?: number
   web_port?: number
   passthrough?: string[]
+  // Running, but the source reports no CPU or memory usage (Incus VMs read
+  // through the TrueNAS API): cpu_percent and mem_used are unknown, not 0.
+  usage_unreported?: boolean
 }
+
+// How Incus instances are read: through the TrueNAS API with the read-only
+// key, or straight from the Incus API with a client certificate.
+export type IncusVia = 'truenas-api' | 'incus-api'
 
 export interface Alert {
   id: string
@@ -290,6 +297,7 @@ interface StateMessage {
   shares?: Share[] | null
   protection?: ProtectionTask[] | null // absent from backends older than data protection
   docker?: DockerStatus // absent from backends older than 1.1.0
+  incus_via?: IncusVia // absent from backends older than the TrueNAS API path
 }
 
 // Connects to naswarden's /ws endpoint and keeps `pools`/`datasets`
@@ -314,6 +322,7 @@ export function usePoolSocket() {
   const serverError = ref<string | null>(null)
   const serverHint = ref<string | null>(null)
   const docker = ref<DockerStatus | null>(null)
+  const incusVia = ref<IncusVia | null>(null)
   const staleSources = ref<string[]>([])
 
   let socket: WebSocket | null = null
@@ -327,6 +336,7 @@ export function usePoolSocket() {
       serverError.value = null
       serverHint.value = null
       docker.value = msg.docker ?? null
+      incusVia.value = msg.incus_via ?? null
       server.value = msg.server
       // ?? []: an older backend sent null for an empty list, which blanked
       // the page (datasets on a TrueNAS without quotas).
@@ -402,5 +412,6 @@ export function usePoolSocket() {
     serverError,
     serverHint,
     docker,
+    incusVia,
   }
 }

@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { VM } from '../composables/usePoolSocket'
 import { vmIconCandidates } from '../composables/useVMs'
+import { USAGE_UNREPORTED_TITLE } from '../composables/format'
 
 const props = defineProps<{ vm: VM; active?: boolean }>()
 defineEmits<{ select: [] }>()
@@ -122,12 +123,31 @@ function formatBytes(bytes: number): string {
 
     <template v-if="isRunning">
       <div class="vm-card__gauges">
-        <GaugeStat
-          label="CPU"
-          :percent="vm.cpu_percent"
-          :detail="vm.cpu_cores ? `${vm.cpu_cores} vCPU` : `${vm.cpu_percent.toFixed(1)}%`"
-        />
-        <GaugeStat label="Memory" :percent="memPercent" :detail="`${formatBytes(vm.mem_used)} / ${formatBytes(vm.mem_total)}`" />
+        <template v-if="vm.usage_unreported">
+          <!-- Unknown, not idle: an empty ring with N/A, never a 0% that reads as real. -->
+          <GaugeStat
+            label="CPU"
+            :percent="0"
+            center="N/A"
+            :detail="vm.cpu_cores ? `${vm.cpu_cores} vCPU` : undefined"
+            :title="USAGE_UNREPORTED_TITLE"
+          />
+          <GaugeStat
+            label="Memory"
+            :percent="0"
+            center="N/A"
+            :detail="vm.mem_total ? formatBytes(vm.mem_total) : undefined"
+            :title="USAGE_UNREPORTED_TITLE"
+          />
+        </template>
+        <template v-else>
+          <GaugeStat
+            label="CPU"
+            :percent="vm.cpu_percent"
+            :detail="vm.cpu_cores ? `${vm.cpu_cores} vCPU` : `${vm.cpu_percent.toFixed(1)}%`"
+          />
+          <GaugeStat label="Memory" :percent="memPercent" :detail="`${formatBytes(vm.mem_used)} / ${formatBytes(vm.mem_total)}`" />
+        </template>
         <GaugeStat
           v-if="vm.disk_total > 0"
           :label="vm.disk_pool ? `Disk · ${vm.disk_pool}` : 'Disk'"

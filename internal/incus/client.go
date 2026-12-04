@@ -344,29 +344,8 @@ func cpuPercent(deltaNs, durationNs int64, cores int) float64 {
 	return math.Round(pct*10) / 10
 }
 
-func parseCPUCores(val string) int {
-	val = strings.TrimSpace(val)
-	if val == "" {
-		return 0
-	}
-	if n, err := strconv.Atoi(val); err == nil {
-		return n
-	}
-	if strings.Contains(val, "-") {
-		parts := strings.SplitN(val, "-", 2)
-		if len(parts) == 2 {
-			start, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
-			end, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
-			if err1 == nil && err2 == nil && end >= start {
-				return end - start + 1
-			}
-		}
-	}
-	if strings.Contains(val, ",") {
-		return len(strings.Split(val, ","))
-	}
-	return 0
-}
+// parseCPUCores reads an Incus limits.cpu value; see vm.ParseCPUCores.
+func parseCPUCores(val string) int { return vm.ParseCPUCores(val) }
 
 func parseBytes(val string) int64 {
 	val = strings.TrimSpace(strings.ToUpper(val))
