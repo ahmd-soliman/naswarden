@@ -112,9 +112,12 @@ const filteredConfig = computed(() => {
     </div>
     <div class="drawer__kv">
       <span>Memory</span>
-      <span v-if="isRunning && vm.usage_unreported" :title="USAGE_UNREPORTED_TITLE">N/A / {{ formatBytes(vm.mem_total) }}</span>
+      <span v-if="isRunning && vm.usage_unreported" :title="USAGE_UNREPORTED_TITLE">
+        N/A<template v-if="vm.mem_total"> / {{ formatBytes(vm.mem_total) }}</template>
+      </span>
       <span v-else-if="isRunning">{{ formatBytes(vm.mem_used) }} / {{ formatBytes(vm.mem_total) }}</span>
-      <span v-else>{{ formatBytes(vm.mem_total) }} allocated</span>
+      <span v-else-if="vm.mem_total">{{ formatBytes(vm.mem_total) }} allocated</span>
+      <span v-else>No limit</span>
     </div>
     <div v-if="vm.disk_total > 0" class="drawer__kv">
       <span>Root Storage zvol</span>

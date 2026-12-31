@@ -17,7 +17,7 @@ import (
 // subMiddleware answers every "sub" with one "added" event whose fields carry
 // the connection number, closes the connection on the method "drop", and
 // answers virt.instance.query with virtReply (a result, or an ENOMETHOD error
-// when empty).
+// when empty). It has no container API.
 func subMiddleware(t *testing.T, conns *atomic.Int32, virtReply string) *httptest.Server {
 	t.Helper()
 	up := websocket.Upgrader{}
@@ -44,6 +44,8 @@ func subMiddleware(t *testing.T, conns *atomic.Int32, virtReply string) *httptes
 				_ = conn.WriteJSON(ddpMessage{Msg: "error", ID: m.ID, Error: &ddpError{Errname: "ENOMETHOD", Reason: "no such method"}})
 			case m.Method == "virt.instance.query":
 				_ = conn.WriteJSON(ddpMessage{Msg: "result", ID: m.ID, Result: json.RawMessage(virtReply)})
+			case m.Method == "container.query":
+				_ = conn.WriteJSON(ddpMessage{Msg: "error", ID: m.ID, Error: &ddpError{Errname: "ENOMETHOD", Reason: "no such method"}})
 			default:
 				_ = conn.WriteJSON(ddpMessage{Msg: "result", ID: m.ID, Result: json.RawMessage(`true`)})
 			}
@@ -181,7 +183,7 @@ func TestVirtInstanceStoppedVMHasNoUsage(t *testing.T) {
 	}
 }
 
-func TestVirtSourceTurnsOffWithoutVirtAPI(t *testing.T) {
+func TestVirtSourceTurnsOffWithoutEitherAPI(t *testing.T) {
 	var conns atomic.Int32
 	srv := subMiddleware(t, &conns, "") // virt.instance.query: ENOMETHOD
 	defer srv.Close()
@@ -232,5 +234,62 @@ func TestGuestIPv4(t *testing.T) {
 		if got := guestIPv4(addr); got != want {
 			t.Errorf("guestIPv4(%s) = %v, want %v", addr, got, want)
 		}
+	}
+}
+
+// The middleware ends a subscription with "nosub" when its event source fails;
+// the client must ask again on the same connection.
+func TestSubscribeIsRenewedAfterNosub(t *testing.T) {
+	var subs atomic.Int32
+	up := websocket.Upgrader{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		for {
+			var m ddpMessage
+			if err := conn.ReadJSON(&m); err != nil {
+				return
+			}
+			switch {
+			case m.Msg == "connect":
+				_ = conn.WriteJSON(ddpMessage{Msg: "connected"})
+			case m.Msg == "sub" && subs.Add(1) == 1:
+				_ = conn.WriteJSON(ddpMessage{Msg: "nosub", Collection: m.Name, Error: &ddpError{Errname: "EFAULT", Reason: "netdata is down"}})
+			case m.Msg == "sub":
+				_ = conn.WriteJSON(ddpMessage{Msg: "added", Collection: m.Name, Fields: json.RawMessage(`{}`)})
+			default:
+				_ = conn.WriteJSON(ddpMessage{Msg: "result", ID: m.ID, Result: json.RawMessage(`true`)})
+			}
+		}
+	}))
+	defer srv.Close()
+	c := NewClient(hostOf(srv), "key", false, false)
+	c.resubDelay = 10 * time.Millisecond
+	defer c.Close()
+
+	got := make(chan struct{}, 1)
+	c.Subscribe("container.metrics", func(json.RawMessage) { got <- struct{}{} })
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := c.Call(ctx, "system.info", nil); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-got:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("no event after nosub; %d subscriptions seen", subs.Load())
+	}
+}
+
+func TestVirtMetricsDropsReadingsFromBeforeAGap(t *testing.T) {
+	now := time.Unix(1000, 0)
+	m := newVirtMetrics(func() time.Time { return now })
+	m.update(json.RawMessage(`{"c":{"cpu":{"cpu_user_percentage":200}}}`))
+	now = now.Add(virtMetricsMaxAge + time.Second)
+	m.update(json.RawMessage(`{"c":{"cpu":{"cpu_user_percentage":10}}}`))
+	if got := m.take()["c"].cpuPerCore; got != 10 {
+		t.Fatalf("got %v, want 10: the reading before the gap is not part of this interval", got)
 	}
 }

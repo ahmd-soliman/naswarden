@@ -236,6 +236,12 @@ func refresh(client *truenas.Client, dockerClient *docker.Client, incusSource in
 		} else {
 			incusInstances = fresh
 			cache.incus = fresh
+			if s, ok := incusSource.(*truenas.VirtSource); ok {
+				cache.incusVia = "truenas-api"
+				if s.Containers() {
+					cache.incusVia = "truenas-containers"
+				}
+			}
 		}
 	}
 
@@ -362,7 +368,8 @@ func refresh(client *truenas.Client, dockerClient *docker.Client, incusSource in
 		// note and the "Docker not connected" card.
 		"docker": cache.docker,
 		// How Incus instances are read, for the footer note: "truenas-api"
-		// (read-only, no VM usage) or "incus-api" (a client certificate).
+		// (read-only, no VM usage), "incus-api" (a client certificate) or
+		// "truenas-containers" (TrueNAS 27, where there is no Incus to note).
 		"incus_via":    cache.incusVia,
 		"server":       server,
 		"pools":        pools,
@@ -385,14 +392,14 @@ func refresh(client *truenas.Client, dockerClient *docker.Client, incusSource in
 	metrics.UpdateRefresh(time.Now(), stale)
 }
 
-// lastGood holds the previous successful result of each optional source.
-// Only the refresh goroutine touches it.
 // instanceSource lists Incus instances: the Incus API (incus.Client) or the
 // TrueNAS middleware (truenas.VirtSource).
 type instanceSource interface {
 	ListInstances(ctx context.Context) ([]vm.Instance, error)
 }
 
+// lastGood holds the previous successful result of each optional source.
+// Only the refresh goroutine touches it.
 type lastGood struct {
 	containers   []docker.Container
 	truenasVMs   []vm.Instance
@@ -404,7 +411,7 @@ type lastGood struct {
 	shares       []truenas.Share
 	protection   map[string][]truenas.ProtectionTask // by task kind
 	docker       dockerStatus                        // fixed at startup; sent with every state
-	incusVia     string                              // "truenas-api" or "incus-api", fixed at startup
+	incusVia     string                              // see "incus_via" in refresh
 }
 
 // protectionSources pairs each task kind with its stale source name.

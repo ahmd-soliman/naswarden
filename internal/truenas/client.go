@@ -47,6 +47,8 @@ type Client struct {
 
 	subsMu sync.Mutex // guards subs
 	subs   map[string]func(json.RawMessage)
+
+	resubDelay time.Duration // wait before renewing an ended subscription
 }
 
 type pendingCall struct {
@@ -139,6 +141,8 @@ func NewClient(host, apiKey string, useTLS, insecureTLS bool) *Client {
 		host: host, apiKey: apiKey, useTLS: useTLS, insecureTLS: insecureTLS,
 		pending: make(map[string]pendingCall),
 		subs:    make(map[string]func(json.RawMessage)),
+
+		resubDelay: 10 * time.Second,
 	}
 }
 
@@ -240,6 +244,27 @@ func (c *Client) sendSub(conn *websocket.Conn, name string) error {
 		return fmt.Errorf("subscribe %s: %w", name, err)
 	}
 	return nil
+}
+
+// resubscribeLater renews a subscription the middleware ended ("nosub"), which
+// it does when the event source fails, e.g. while its metrics backend
+// restarts. Without this the events stay gone for as long as conn lives. A
+// later connection subscribes by itself.
+func (c *Client) resubscribeLater(conn *websocket.Conn, name string) {
+	c.subsMu.Lock()
+	_, wanted := c.subs[name]
+	c.subsMu.Unlock()
+	if !wanted {
+		return
+	}
+	time.AfterFunc(c.resubDelay, func() {
+		c.connMu.Lock()
+		current := c.conn == conn
+		c.connMu.Unlock()
+		if current && c.sendSub(conn, name) != nil {
+			c.drop(conn)
+		}
+	})
 }
 
 // Call invokes a method and waits for its response, correlated by ID. It
@@ -344,6 +369,8 @@ func (c *Client) readLoop(conn *websocket.Conn, connected chan struct{}) {
 			if fn != nil {
 				fn(msg.Fields)
 			}
+		case "nosub":
+			c.resubscribeLater(conn, msg.Collection)
 		}
 	}
 }

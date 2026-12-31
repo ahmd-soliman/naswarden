@@ -157,6 +157,7 @@ const INCUS_NOTES = {
     text: 'Incus API',
     title: 'Read from the Incus API with a client certificate (INCUS_URL). On Incus 6.0 that certificate is not read-only.',
   },
+  'truenas-containers': null, // TrueNAS 27: there is no Incus to say anything about
 } as const
 // Only when there are Incus instances: a NAS without Incus needs no note.
 const incusNote = computed(() =>
