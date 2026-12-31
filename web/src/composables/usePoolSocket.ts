@@ -186,7 +186,8 @@ export interface VM {
 
 // How Incus instances are read: through the TrueNAS API with the read-only
 // key, or straight from the Incus API with a client certificate.
-export type IncusVia = 'truenas-api' | 'incus-api'
+// 'truenas-containers' is TrueNAS 27, whose containers are not Incus.
+export type IncusVia = 'truenas-api' | 'incus-api' | 'truenas-containers'
 
 export interface Alert {
   id: string

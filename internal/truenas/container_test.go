@@ -137,8 +137,8 @@ func TestVirtSourceListsTrueNAS27Containers(t *testing.T) {
 	if err != nil || len(got) != 4 {
 		t.Fatalf("got %+v, %v", got, err)
 	}
-	if s.off.Load() {
-		t.Fatal("the source must stay on with the container API")
+	if s.off.Load() || !s.Containers() {
+		t.Fatal("the source must stay on, reading the container API")
 	}
 
 	box := got[0] // sorted by name: app, paused, runner, stopped
@@ -227,13 +227,13 @@ func TestVirtSourceFollowsAnUpgradeTo27(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if got, err := s.ListInstances(ctx); err != nil || len(got) != 1 {
+	if got, err := s.ListInstances(ctx); err != nil || len(got) != 1 || s.Containers() {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 	api.mu.Lock()
 	api.methods = map[string]string{"container.query": `[]`}
 	api.mu.Unlock()
-	if got, err := s.ListInstances(ctx); err != nil || got == nil || len(got) != 0 || s.off.Load() {
+	if got, err := s.ListInstances(ctx); err != nil || got == nil || len(got) != 0 || s.off.Load() || !s.Containers() {
 		t.Fatalf("after the upgrade: %+v, %v, off=%v", got, err, s.off.Load())
 	}
 }
@@ -268,6 +268,11 @@ func TestCPUSetSize(t *testing.T) {
 		"3-1":     0,
 		"a":       0,
 		"0,":      0,
+		"8191":    1,
+		"8192":    0,
+		"-1":      0,
+
+		"0-9223372036854775807": 0, // must return at once
 	} {
 		if got := cpuSetSize(&set); got != want {
 			t.Errorf("cpuSetSize(%q) = %d, want %d", set, got, want)

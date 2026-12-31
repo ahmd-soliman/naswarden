@@ -156,6 +156,10 @@ func containerInstance(r rawContainer, usage map[string]virtUsage, arp map[strin
 	return inst
 }
 
+// maxCPUs is the most CPUs the Linux kernel supports (NR_CPUS on x86-64). It
+// bounds the ranges cpuSetSize walks.
+const maxCPUs = 8192
+
 // cpuSetSize counts the CPUs in a cpuset list: "4" is CPU number 4, so one
 // CPU, and "0,2-3" is three. It is not an Incus limits.cpu value, where "4"
 // means four CPUs (vm.ParseCPUCores). Returns 0 when unset or unparsable.
@@ -167,7 +171,7 @@ func cpuSetSize(set *string) int {
 	for _, part := range strings.Split(*set, ",") {
 		from, to, isRange := strings.Cut(part, "-")
 		first, err := strconv.Atoi(strings.TrimSpace(from))
-		if err != nil {
+		if err != nil || first < 0 {
 			return 0
 		}
 		last := first
@@ -175,6 +179,9 @@ func cpuSetSize(set *string) int {
 			if last, err = strconv.Atoi(strings.TrimSpace(to)); err != nil || last < first {
 				return 0
 			}
+		}
+		if last >= maxCPUs {
+			return 0
 		}
 		for n := first; n <= last; n++ {
 			cpus[n] = true

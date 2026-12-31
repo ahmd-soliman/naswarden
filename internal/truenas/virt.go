@@ -113,7 +113,14 @@ func (m *VirtMetrics) update(fields json.RawMessage) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.latest, m.at = samples, m.now()
+	now := m.now()
+	if now.Sub(m.at) > virtMetricsMaxAge {
+		// The stream resumed after a gap (TrueNAS restart, say): readings
+		// from before it do not belong in this average.
+		clear(m.cpuSum)
+		clear(m.cpuN)
+	}
+	m.latest, m.at = samples, now
 	for name, s := range samples {
 		m.cpuSum[name] += s.CPU.User + s.CPU.System
 		m.cpuN[name]++
@@ -272,7 +279,13 @@ type VirtSource struct {
 	client  *Client
 	metrics *VirtMetrics
 	off     atomic.Bool
+
+	containers atomic.Bool // the last listing came from the container API
 }
+
+// Containers reports whether the last successful listing was of TrueNAS 27
+// containers rather than Incus instances.
+func (s *VirtSource) Containers() bool { return s.containers.Load() }
 
 // NewVirtSource subscribes to instance metrics and returns the source.
 func NewVirtSource(c *Client) *VirtSource {
@@ -288,6 +301,11 @@ func (s *VirtSource) ListInstances(ctx context.Context) ([]vm.Instance, error) {
 	instances, err := ListVirtInstances(ctx, s.client, s.metrics)
 	if errors.Is(err, ErrNoMethod) {
 		instances, err = ListContainers(ctx, s.client, s.metrics)
+		if err == nil {
+			s.containers.Store(true)
+		}
+	} else if err == nil {
+		s.containers.Store(false)
 	}
 	if errors.Is(err, ErrNoMethod) {
 		s.off.Store(true)
