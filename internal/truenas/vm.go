@@ -228,13 +228,7 @@ func ListVMs(ctx context.Context, c *Client) ([]vm.Instance, error) {
 
 		// TrueNAS reports no guest address, so look the MAC up in the ARP table.
 		if inst.StatusCode == 103 {
-			for _, mac := range macs {
-				for _, ip := range arp[strings.ToLower(mac)] {
-					if !slices.Contains(inst.IPv4, ip) {
-						inst.IPv4 = append(inst.IPv4, ip)
-					}
-				}
-			}
+			inst.IPv4 = arpAddresses(arp, macs)
 		}
 
 		// Operating System detection
@@ -384,6 +378,20 @@ func titleCase(s string) string {
 
 // arpPath is the kernel neighbour table; a variable so tests can point elsewhere.
 var arpPath = "/proc/net/arp"
+
+// arpAddresses returns the addresses the neighbour table has for any of macs,
+// without duplicates; [] rather than nil when there are none.
+func arpAddresses(arp map[string][]string, macs []string) []string {
+	ips := []string{}
+	for _, mac := range macs {
+		for _, ip := range arp[strings.ToLower(mac)] {
+			if !slices.Contains(ips, ip) {
+				ips = append(ips, ip)
+			}
+		}
+	}
+	return ips
+}
 
 // readARP maps each lower-cased MAC in the neighbour table at path to its
 // IPv4 addresses, without duplicates. It only sees guests that share a LAN

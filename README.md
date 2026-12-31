@@ -15,7 +15,7 @@ One page, updated live, read-only. What it shows:
 - **Disks**: model, size, temperature with its 7-day range, read/write rate and ZFS errors.
 - **Datasets** with a quota or refquota: use against the limit, and the space held by snapshots.
 - **Data protection**: periodic snapshot, Cloud Sync, Rsync and TrueCloud backup tasks, with the last run and any that failed or are overdue.
-- **VMs**: TrueNAS native VMs, and Incus virtual machines and containers (with the same read-only API key; [details](#3-incus-optional)).
+- **VMs**: TrueNAS native VMs, and Incus virtual machines and containers, or the LXC containers of TrueNAS 27 (with the same read-only API key; [details](#3-incus-and-truenas-27-containers-optional)).
 - **Stacks** ([needs Docker access](#2-docker-stacks-and-containers-optional)): Docker Compose projects, which covers TrueNAS catalog apps and your own custom stacks. Each shows running/total containers, CPU and memory.
 - **Containers** ([needs Docker access](#2-docker-stacks-and-containers-optional)): every container with its state, CPU, memory, ports and mounts.
 - **Prometheus**: a `/metrics` endpoint and [alert rules](#prometheus-metrics--promql-alerts).
@@ -68,6 +68,7 @@ Light theme (follows the system by default; the switch in the top bar picks Syst
 ### 4. Unified Virtual Machines & Containers (KVM + LXC)
 - **TrueNAS Native VMs**: Connects to TrueNAS middleware to monitor native KVM VMs (e.g. Windows VMs with PCI passthrough). Discovers guest OS, CPU socket/core topology, ZFS zvol backing storage, SPICE display/web ports, and hardware passthrough devices (e.g. NVIDIA GeForce GPUs).
 - **Incus (LXD) Integration**: Lists Incus virtual machines and system containers through the TrueNAS API, with live CPU and memory for containers. Reports vCPU counts, memory limits, guest IP addresses, and boot autostart. Optionally reads the Incus API directly instead, for VM and disk usage.
+- **TrueNAS 27 LXC Containers**: Lists them with live CPU and memory, pinned CPU count, memory limit and boot autostart. Guest IP addresses need [Host Network](#guest-ips-for-truenas-vms-and-truenas-27-containers).
 - **4-Tier Icon Pipeline**: Automatically resolves icons from user overrides (`user.icon` / `naswarden.icon`), workload names (`k8s-*`, `gitlab-*`, `openstack`), guest OS (`windows`, `ubuntu`, `debian`, `arch`, `alpine`), or platform fallbacks.
 
 ### 5. Glanceable UI & Accessibility
@@ -87,7 +88,7 @@ NasWarden has a web app manifest, so a phone or desktop browser can add it to th
 **NasWarden** is strictly a read-only telemetry dashboard. It never changes the host, starts or stops containers, or alters datasets. What it could do if it were compromised depends on the access you give it:
 - **TrueNAS API**: Connects over WebSocket (`wss://`) with an API key and sends only read queries (`pool.query`, `pool.dataset.query`, `disk.details`, `vm.query`, `alert.list`, `system.info` and similar). What the key itself may do is up to you: see [Security notes](#security-notes).
 - **Docker Isolation**: NasWarden only sends GET requests to Docker. The recommended setup puts a read-only [`tecnativa/docker-socket-proxy`](https://github.com/Tecnativa/docker-socket-proxy) in between, scoped strictly to `CONTAINERS=1`, so all mutating POST, PUT, and DELETE calls are also blocked at the proxy. Mounting the socket into NasWarden directly also works, but then nothing but NasWarden's own code keeps it read-only.
-- **Incus**: By default through the TrueNAS API (`virt.instance.query` and the `virt.instance.metrics` event stream). With `INCUS_URL` set, the Incus mTLS REST API instead (`GET /1.0/instances?recursion=2`).
+- **Incus and LXC containers**: By default through the TrueNAS API (`virt.instance.query` and the `virt.instance.metrics` event stream; on TrueNAS 27, `container.query` and `container.metrics`). With `INCUS_URL` set, the Incus mTLS REST API instead (`GET /1.0/instances?recursion=2`).
 
 ---
 
@@ -99,7 +100,7 @@ NasWarden needs one credential (a TrueNAS API key) and can use two optional ones
 |---|---|---|
 | TrueNAS API (required) | An API key of a user with the **Readonly Admin** role | Yes |
 | Docker stacks and containers (optional) | The read-only socket proxy, or the Docker socket; no key | With the proxy: listing and inspecting only. With the socket: no |
-| Incus VMs and containers | Nothing more: the TrueNAS API key above | Yes |
+| Incus VMs and containers, TrueNAS 27 containers | Nothing more: the TrueNAS API key above | Yes |
 | Incus usage for VMs and disks (optional) | A client certificate trusted by Incus | No: with Incus 6.0 a certificate is not read-only (see below) |
 
 ### 1. TrueNAS API key (required)
@@ -124,9 +125,17 @@ Give NasWarden access to the Docker API in one of two ways. No key is involved e
   1. **User and Group Configuration → Group:** `999`.
   2. **Storage → Additional Storage → Add:** type **Host Path**, host path `/var/run/docker.sock`, mount path `/var/run/docker.sock`, **Read Only** on.
 
-### 3. Incus (optional)
+### 3. Incus and TrueNAS 27 containers (optional)
 
 **Nothing to set up for most people.** NasWarden lists Incus instances (the TrueNAS **Instances** page) through the TrueNAS API, with the Readonly Admin key from step 1 (its role includes `VIRT_INSTANCE_READ`). Containers show live CPU and memory. On TrueNAS 25.10 the API reports no usage for Incus VMs and no disk usage for any instance: those show their status and limits only.
+
+**TrueNAS 27** replaced Incus instances with its own LXC containers (the **Containers** page). The same build reads either, with nothing to configure: the Readonly Admin role includes `CONTAINER_READ`. Leave `INCUS_URL` unset there; the rest of this section is for TrueNAS 25.10. For these containers:
+
+- To see their IPv4 addresses, run NasWarden with **Host Network** (see [Guest IPs](#guest-ips-for-truenas-vms-and-truenas-27-containers)). On 25.10 this was not needed. A container whose NIC is a macvlan (not a bridge) cannot talk to the NAS, so its address does not show.
+- The vCPU count is the number of CPUs in the container's CPU set. Without a CPU set, CPU usage is a share of all the host's threads.
+- The upgrade's migration copies an Incus CPU limit into the CPU set as it is, where `2` means CPU number 2 rather than two CPUs. If a migrated container shows 1 vCPU, check its CPU set in TrueNAS.
+- The API reports no operating system or disk usage.
+- They keep the `incus` label in the UI and in Prometheus metrics, so existing dashboards and alerts still match.
 
 For VM and disk usage too, NasWarden can read the Incus API directly instead. That needs a client certificate, which on Incus 6.0 has full control of Incus (see the warning below). Only then follow these steps.
 
@@ -303,9 +312,9 @@ services:
       retries: 3
 ```
 
-### Guest IPs for TrueNAS VMs
+### Guest IPs for TrueNAS VMs and TrueNAS 27 containers
 
-TrueNAS does not report a TrueNAS VM's address, so NasWarden looks the VM's MAC up in the ARP table (`/proc/net/arp`). That table only lists machines on the same LAN that have talked to the host recently. In a normal bridge-networked container it is the container's own table and usually has no entry for the VM, so the IPv4 field stays empty. To get it, run NasWarden on the host's network: use `network_mode: host` (drop `ports:`; it then listens on the host's port 8080), or in the TrueNAS app set **Host Network**. Incus VMs are unaffected and report their address through the guest agent.
+TrueNAS does not report the address of a TrueNAS VM or a TrueNAS 27 container, so NasWarden looks its MAC up in the ARP table (`/proc/net/arp`). That table only lists machines on the same LAN that have talked to the host recently. In a normal bridge-networked container it is the container's own table and usually has no entry for the guest, so the IPv4 field stays empty. To get it, run NasWarden on the host's network: use `network_mode: host` (drop `ports:`; it then listens on the host's port 8080), or in the TrueNAS app set **Host Network**. Incus instances on TrueNAS 25.10 are unaffected: the API reports their addresses.
 
 ### Resilience
 

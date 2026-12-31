@@ -17,7 +17,7 @@ import (
 // subMiddleware answers every "sub" with one "added" event whose fields carry
 // the connection number, closes the connection on the method "drop", and
 // answers virt.instance.query with virtReply (a result, or an ENOMETHOD error
-// when empty).
+// when empty). It has no container API.
 func subMiddleware(t *testing.T, conns *atomic.Int32, virtReply string) *httptest.Server {
 	t.Helper()
 	up := websocket.Upgrader{}
@@ -44,6 +44,8 @@ func subMiddleware(t *testing.T, conns *atomic.Int32, virtReply string) *httptes
 				_ = conn.WriteJSON(ddpMessage{Msg: "error", ID: m.ID, Error: &ddpError{Errname: "ENOMETHOD", Reason: "no such method"}})
 			case m.Method == "virt.instance.query":
 				_ = conn.WriteJSON(ddpMessage{Msg: "result", ID: m.ID, Result: json.RawMessage(virtReply)})
+			case m.Method == "container.query":
+				_ = conn.WriteJSON(ddpMessage{Msg: "error", ID: m.ID, Error: &ddpError{Errname: "ENOMETHOD", Reason: "no such method"}})
 			default:
 				_ = conn.WriteJSON(ddpMessage{Msg: "result", ID: m.ID, Result: json.RawMessage(`true`)})
 			}
@@ -181,7 +183,7 @@ func TestVirtInstanceStoppedVMHasNoUsage(t *testing.T) {
 	}
 }
 
-func TestVirtSourceTurnsOffWithoutVirtAPI(t *testing.T) {
+func TestVirtSourceTurnsOffWithoutEitherAPI(t *testing.T) {
 	var conns atomic.Int32
 	srv := subMiddleware(t, &conns, "") // virt.instance.query: ENOMETHOD
 	defer srv.Close()

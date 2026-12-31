@@ -24,6 +24,8 @@ import (
 // TrueNAS 25.10.7 it reports containers only: VMs show status and limits
 // without usage, and no instance reports disk usage. INCUS_URL (the Incus
 // API with a certificate) is still the way to get those.
+//
+// TrueNAS 27 has no virt API; its LXC containers are read in container.go.
 
 type rawVirtInstance struct {
 	Name        string         `json:"name"`
@@ -68,7 +70,8 @@ type virtSample struct {
 // every couple of seconds; older figures mean the stream stopped.
 const virtMetricsMaxAge = 30 * time.Second
 
-// VirtMetrics collects the virt.instance.metrics stream between refreshes.
+// VirtMetrics collects the virt.instance.metrics stream (container.metrics on
+// TrueNAS 27) between refreshes.
 // Each event is a two-second CPU reading, and container CPU is bursty (200%
 // one event, 1% the next), so CPU is the average of every event since the
 // last refresh, like the Incus API path's counter delta over the same span.
@@ -89,10 +92,13 @@ type virtUsage struct {
 	limitMiB   float64 // used + available, for instances without a memory limit
 }
 
-// NewVirtMetrics subscribes c to virt.instance.metrics.
+// NewVirtMetrics subscribes c to the instance metrics of either API. A release
+// has only one of the two events and refuses or never sends the other, which
+// the client ignores.
 func NewVirtMetrics(c *Client) *VirtMetrics {
 	m := newVirtMetrics(time.Now)
 	c.Subscribe("virt.instance.metrics", m.update)
+	c.Subscribe("container.metrics", m.update)
 	return m
 }
 
@@ -258,9 +264,10 @@ func guestIPv4(addr string) bool {
 	return true
 }
 
-// VirtSource lists Incus instances through the middleware for the refresh
-// loop. On a TrueNAS release without the virt API it turns itself off and
-// reports no instances, instead of a failed source on every refresh.
+// VirtSource lists instances through the middleware for the refresh loop:
+// Incus instances where TrueNAS has the virt API, LXC containers where it has
+// the container API (TrueNAS 27). With neither it turns itself off and reports
+// no instances, instead of a failed source on every refresh.
 type VirtSource struct {
 	client  *Client
 	metrics *VirtMetrics
@@ -272,14 +279,19 @@ func NewVirtSource(c *Client) *VirtSource {
 	return &VirtSource{client: c, metrics: NewVirtMetrics(c)}
 }
 
+// ListInstances asks for the virt API first on every call, so an upgrade of
+// TrueNAS while NasWarden runs elsewhere needs no restart.
 func (s *VirtSource) ListInstances(ctx context.Context) ([]vm.Instance, error) {
 	if s.off.Load() {
 		return []vm.Instance{}, nil
 	}
 	instances, err := ListVirtInstances(ctx, s.client, s.metrics)
 	if errors.Is(err, ErrNoMethod) {
+		instances, err = ListContainers(ctx, s.client, s.metrics)
+	}
+	if errors.Is(err, ErrNoMethod) {
 		s.off.Store(true)
-		slog.Info("this TrueNAS has no virt API; Incus instances are not listed (set INCUS_URL to read Incus directly)")
+		slog.Info("this TrueNAS has neither the virt nor the container API; instances are not listed (set INCUS_URL to read Incus directly)")
 		return []vm.Instance{}, nil
 	}
 	return instances, err
